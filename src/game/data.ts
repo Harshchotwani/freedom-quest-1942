@@ -121,6 +121,58 @@ export const ENDINGS: Record<EndingId, { title: string; lines: string[] }> = {
   },
 }
 
+export const TITLE = 'PROJECT 1942'
+
+export const CHAPTERS: Record<'alley' | 'press' | 'vault', { kicker: string; title: string; body: string }> = {
+  alley: {
+    kicker: 'Chapter 01 · The lane',
+    title: 'Nobody is coming to tell you what to do.',
+    body: 'Rain on cobbles. A folded note someone dropped. Walk to the glow, or skip the guide and find it yourself.',
+  },
+  press: {
+    kicker: 'Chapter 03 · The cellar',
+    title: 'The type is still wet.',
+    body: 'Three marks hide in the sheets. Read the press, then the proof pile, until the message comes clear.',
+  },
+  vault: {
+    kicker: 'The archive',
+    title: 'Now the public record.',
+    body: 'Drawers hold what can be verified. Open them. The boy was invented. August 1942 was not.',
+  },
+}
+
+export function nextGuide(state: GameState): { id: string | null; title: string; body: string } {
+  if (!state.guide || state.demo) return { id: null, title: '', body: '' }
+  switch (state.screen) {
+    case 'alley':
+      if (!state.letterChoice) {
+        return { id: 'letter', title: 'The note', body: 'Look for the gold ring on the cobbles. Walk to it. Press E to pick it up.' }
+      }
+      if (state.meetingReady && !state.meetingChoice) {
+        return { id: 'meeting', title: 'The lantern door', body: 'The doorway under the lamp. Knock. They will ask what you will do.' }
+      }
+      if (!state.stampFound) {
+        return { id: 'stamp', title: 'Optional', body: 'A pasted notice on the wall still has a secret mark. You can skip it.' }
+      }
+      return { id: null, title: 'The route', body: 'You have what the lane will give. Follow the route when you are ready.' }
+    case 'press':
+      if (!state.newspaperSolved) {
+        return { id: 'press', title: 'The press', body: 'The machine, then the fresh sheets. Three marks. Decode them.' }
+      }
+      return { id: null, title: 'The choice', body: 'The cellar is finished. The next screen will not wait long.' }
+    case 'vault':
+      if (!state.archives.includes('quit')) {
+        return { id: 'quit', title: 'Quit India', body: 'The left drawer is the public record of August 1942.' }
+      }
+      if (!state.archives.includes('voices')) {
+        return { id: 'voices', title: 'Voices', body: 'The right drawer. Names you do not play as.' }
+      }
+      return { id: null, title: 'Close the archive', body: 'You have read enough. Leave when you are ready.' }
+    default:
+      return { id: null, title: '', body: '' }
+  }
+}
+
 export const PLEDGES = [
   { id: 'learn', label: 'Learn', verb: 'learn' },
   { id: 'innovate', label: 'Innovate', verb: 'innovate' },

@@ -1,4 +1,5 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { CHAPTERS, nextGuide } from '../game/data'
 import { useGame } from '../game/GameContext'
 import { World, type HotspotId, type RoomId } from '../three/World'
 
@@ -22,8 +23,14 @@ const TITLES: Record<RoomId, { chapter: string; place: string; note: string }> =
 
 export function RoomStage({ room }: { room: RoomId }) {
   const { state, dispatch } = useGame()
+  const [beat, setBeat] = useState(true)
+  const guide = nextGuide(state)
+  const chapter = CHAPTERS[room]
 
-  // Reading a document means letting go of mouse-look.
+  useEffect(() => {
+    setBeat(true)
+  }, [room])
+
   useEffect(() => {
     if (state.overlay !== 'none' && document.pointerLockElement) document.exitPointerLock()
   }, [state.overlay])
@@ -72,12 +79,16 @@ export function RoomStage({ room }: { room: RoomId }) {
           ? { label: 'Close the archive', to: 'ending' as const }
           : null
 
+  const showBeat = beat && !state.demo && state.overlay === 'none'
+  const frozen = state.overlay !== 'none' || showBeat
+
   return (
     <>
       <World
         room={room}
         demo={state.demo}
-        locked={state.overlay !== 'none'}
+        locked={frozen}
+        focus={(guide.id as HotspotId | null) ?? null}
         onHotspot={onHotspot}
         flags={{
           letterDone: Boolean(state.letterChoice),
@@ -99,12 +110,46 @@ export function RoomStage({ room }: { room: RoomId }) {
         <p className="scene-help">
           <span>W A S D walk</span>
           <span className="tri-dot" />
-          <span>Drag or double-click for mouse look</span>
+          <span>Click to look</span>
           <span className="tri-dot" />
           <span>Shift run</span>
           <span className="tri-dot" />
-          <span>E to take / open</span>
+          <span>E to take</span>
         </p>
+      )}
+
+      {showBeat && (
+        <div className="chapter-beat">
+          <p className="eyebrow">{chapter.kicker}</p>
+          <h2 className="display text-3xl sm:text-4xl mt-2">{chapter.title}</h2>
+          <p className="mt-3 max-w-lg">{chapter.body}</p>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <button type="button" className="ink-btn solid" onClick={() => setBeat(false)}>
+              Continue
+            </button>
+            <button
+              type="button"
+              className="ink-btn"
+              onClick={() => {
+                setBeat(false)
+                dispatch({ type: 'SKIP_GUIDE' })
+              }}
+            >
+              Skip guide
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!showBeat && state.guide && !state.demo && guide.body && (
+        <aside className="guide-card">
+          <p className="eyebrow">What to do</p>
+          <p className="guide-title">{guide.title}</p>
+          <p className="guide-body">{guide.body}</p>
+          <button type="button" className="quiet-btn mt-3" onClick={() => dispatch({ type: 'SKIP_GUIDE' })}>
+            Skip guide
+          </button>
+        </aside>
       )}
 
       {advance && (

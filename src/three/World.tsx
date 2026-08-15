@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
-import { Canvas } from '@react-three/fiber'
+import { Canvas, useFrame } from '@react-three/fiber'
 import { Environment, Lightformer, PerformanceMonitor, Preload } from '@react-three/drei'
 import { Bloom, ChromaticAberration, EffectComposer, Noise, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { BlendFunction, ToneMappingMode } from 'postprocessing'
@@ -25,6 +25,7 @@ type Props = {
   demo: boolean
   /** True while a document is open, so the world stops taking input. */
   locked?: boolean
+  focus?: HotspotId | null
   onHotspot: (id: HotspotId) => void
   flags: {
     letterDone: boolean
@@ -71,9 +72,14 @@ const SETUP: Record<RoomId, { spawn: [number, number, number]; yaw: number; boun
   },
 }
 
-export function World({ room, demo, locked = false, onHotspot, flags }: Props) {
+export function World({ room, demo, locked = false, focus = null, onHotspot, flags }: Props) {
   const setup = SETUP[room]
   const [degraded, setDegraded] = useState(false)
+  const [painted, setPainted] = useState(false)
+
+  useEffect(() => {
+    setPainted(false)
+  }, [room])
 
   // Each room publishes its own colliders on mount; drop the previous set
   // first so nothing invisible is left standing in the new space.
@@ -134,6 +140,7 @@ export function World({ room, demo, locked = false, onHotspot, flags }: Props) {
               letterDone={flags.letterDone}
               meetingDone={flags.meetingDone}
               stampDone={flags.stampDone}
+              focus={focus}
             />
           )}
           {room === 'press' && <PressScene onSelect={onHotspot} solved={flags.solved} />}
@@ -149,6 +156,7 @@ export function World({ room, demo, locked = false, onHotspot, flags }: Props) {
           />
           <NearestTracker />
           <HeldPage />
+          <FirstPaint onReady={() => setPainted(true)} />
           <Preload all />
         </Suspense>
 
@@ -160,12 +168,35 @@ export function World({ room, demo, locked = false, onHotspot, flags }: Props) {
           <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         </EffectComposer>
       </Canvas>
-      <SceneLoader />
+      <SceneLoader painted={painted} />
+      {!demo && !locked && painted && <LookCue />}
       {!demo && !locked && <TouchStick />}
       {!demo && !locked && <InteractPrompt />}
       {!demo && !locked && <Reticle />}
     </div>
   )
+}
+
+function FirstPaint({ onReady }: { onReady: () => void }) {
+  const done = useRef(false)
+  useFrame(() => {
+    if (done.current) return
+    done.current = true
+    requestAnimationFrame(() => onReady())
+  })
+  return null
+}
+
+function LookCue() {
+  const [locked, setLocked] = useState(false)
+  useEffect(() => {
+    const sync = () => setLocked(Boolean(document.pointerLockElement))
+    sync()
+    document.addEventListener('pointerlockchange', sync)
+    return () => document.removeEventListener('pointerlockchange', sync)
+  }, [])
+  if (locked) return null
+  return <p className="look-cue">Click the scene to look around · Esc releases the mouse</p>
 }
 
 /** A small aiming mark so the centre of the screen means something. */

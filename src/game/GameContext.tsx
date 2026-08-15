@@ -21,6 +21,7 @@ const initial: GameState = {
   demo: false,
   presentation: false,
   sound: true,
+  guide: true,
   toast: null,
   freedomPledge: null,
 }
@@ -138,18 +139,23 @@ function reducer(state: GameState, action: Action): GameState {
       return { ...state, presentation: !state.presentation }
     case 'TOGGLE_SOUND':
       return { ...state, sound: !state.sound }
+    case 'TOGGLE_GUIDE':
+      return { ...state, guide: !state.guide }
+    case 'SKIP_GUIDE':
+      return { ...state, guide: false }
     case 'CLEAR_TOAST':
       return { ...state, toast: null }
     case 'PLEDGE':
       return { ...state, freedomPledge: action.pledge, screen: 'freedom' }
     case 'RESET':
-      return { ...initial, presentation: state.presentation }
+      return { ...initial, presentation: state.presentation, sound: state.sound, guide: state.guide }
     case 'START_DEMO':
       return {
         ...initial,
         demo: true,
         presentation: state.presentation,
         sound: state.sound,
+        guide: false,
         screen: 'intro',
         playerName: EXPLORER.name,
       }

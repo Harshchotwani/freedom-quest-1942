@@ -56,6 +56,7 @@ export type GameState = {
   demo: boolean
   presentation: boolean
   sound: boolean
+  guide: boolean
   toast: { text: string; id: number } | null
   freedomPledge: string | null
 }
@@ -75,6 +76,8 @@ export type Action =
   | { type: 'TOGGLE_DEMO'; on: boolean }
   | { type: 'TOGGLE_PRESENTATION' }
   | { type: 'TOGGLE_SOUND' }
+  | { type: 'TOGGLE_GUIDE' }
+  | { type: 'SKIP_GUIDE' }
   | { type: 'CLEAR_TOAST' }
   | { type: 'PLEDGE'; pledge: string }
   | { type: 'RESET' }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Billboard } from '@react-three/drei'
+import { Billboard, Html } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { input } from './input'
@@ -14,6 +14,7 @@ type Props = {
   color?: string
   /** Lifts the object towards the camera before the reading view opens. */
   pickup?: boolean
+  focus?: boolean
   onSelect: () => void
 }
 
@@ -24,6 +25,7 @@ export function Hotspot({
   done = false,
   color = '#f0c46a',
   pickup = false,
+  focus = false,
   onSelect,
 }: Props) {
   const ring = useRef<THREE.Mesh>(null)
@@ -60,13 +62,24 @@ export function Hotspot({
       const m = core.current.material as THREE.MeshBasicMaterial
       m.opacity = done ? 0.25 : 0.7 + pulse * 0.3
     }
-    if (light.current) light.current.intensity = done ? 0.12 : 0.45 + pulse * 0.75
+    if (light.current) light.current.intensity = done ? 0.12 : (focus ? 1.05 : 0.45) + pulse * 0.75
   })
 
   return (
     <group position={position}>
-      <pointLight ref={light} color={color} distance={1.9} decay={2} intensity={0.6} />
+      <pointLight ref={light} color={color} distance={focus ? 3.2 : 1.9} decay={2} intensity={focus ? 1.4 : 0.6} />
+      {focus && !done && (
+        <mesh position={[0, 0.85, 0]} rotation={[0, 0, 0]} raycast={() => null}>
+          <cylinderGeometry args={[0.04, 0.22, 1.7, 12, 1, true]} />
+          <meshBasicMaterial color={color} transparent opacity={0.28} side={THREE.DoubleSide} depthWrite={false} />
+        </mesh>
+      )}
       <Billboard>
+        {focus && !done && (
+          <Html center position={[0, 0.48, 0]} zIndexRange={[30, 0]} style={{ pointerEvents: 'none' }}>
+            <span className="hotspot-label">{hint} · {label}</span>
+          </Html>
+        )}
         <mesh
           ref={ring}
           onPointerOver={(e) => {
@@ -84,7 +97,7 @@ export function Hotspot({
             fire()
           }}
         >
-          <ringGeometry args={[0.085, 0.12, 48]} />
+          <ringGeometry args={[focus ? 0.12 : 0.085, focus ? 0.17 : 0.12, 48]} />
           <meshBasicMaterial color={color} transparent opacity={0.6} side={THREE.DoubleSide} depthWrite={false} />
         </mesh>
         <mesh ref={core} raycast={() => null}>

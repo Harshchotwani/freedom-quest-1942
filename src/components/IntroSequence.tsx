@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { TITLE } from '../game/data'
 import { useGame } from '../game/GameContext'
 import { playSfx } from '../game/sfx'
 
@@ -68,7 +69,7 @@ export function IntroSequence() {
           <p className="eyebrow" style={{ color: '#b39a68' }}>
             The archive opens
           </p>
-          <h1 className="masthead mt-4 text-[#efe2c0]">Freedom Quest</h1>
+          <h1 className="masthead mt-4 text-[#efe2c0]">{TITLE}</h1>
           <p className="display text-4xl mt-1" style={{ color: '#c9701f' }}>
             1942
           </p>

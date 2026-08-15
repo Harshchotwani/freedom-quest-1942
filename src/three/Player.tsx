@@ -51,16 +51,21 @@ export function Player({ spawn, yaw = 0, bounds, demo = false, demoPath, speed =
     let downY = 0
 
     function down(e: PointerEvent) {
+      if (e.button !== 0) return
+      if (frozen) return
+      if (document.pointerLockElement === el) {
+        triggerCurrent()
+        return
+      }
       input.dragging = true
       input.dragMoved = false
       lastX = e.clientX
       lastY = e.clientY
       downX = e.clientX
       downY = e.clientY
+      void el.requestPointerLock?.()
     }
     function move(e: PointerEvent) {
-      // While the pointer is locked the browser reports relative movement and
-      // there is no drag to track.
       if (document.pointerLockElement === el) {
         input.yaw -= e.movementX * 0.0022
         input.pitch = THREE.MathUtils.clamp(input.pitch - e.movementY * 0.0019, -0.62, 0.5)
@@ -81,19 +86,9 @@ export function Player({ spawn, yaw = 0, bounds, demo = false, demoPath, speed =
         input.dragMoved = false
       }, 60)
     }
-    /** Mouse-look like any other first-person game, on demand. */
-    function lock() {
-      if (document.pointerLockElement === el) {
-        triggerCurrent()
-        return
-      }
-      void el.requestPointerLock?.()
-    }
     function lockChanged() {
       input.locked = document.pointerLockElement === el
-      if (!input.locked) {
-        input.dragging = false
-      }
+      if (!input.locked) input.dragging = false
     }
     function key(e: KeyboardEvent, on: boolean) {
       if ((e.target as HTMLElement)?.tagName === 'INPUT') return
@@ -109,7 +104,6 @@ export function Player({ spawn, yaw = 0, bounds, demo = false, demoPath, speed =
     const ku = (e: KeyboardEvent) => key(e, false)
 
     el.addEventListener('pointerdown', down)
-    el.addEventListener('dblclick', lock)
     document.addEventListener('pointerlockchange', lockChanged)
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
@@ -117,7 +111,6 @@ export function Player({ spawn, yaw = 0, bounds, demo = false, demoPath, speed =
     window.addEventListener('keyup', ku)
     return () => {
       el.removeEventListener('pointerdown', down)
-      el.removeEventListener('dblclick', lock)
       document.removeEventListener('pointerlockchange', lockChanged)
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
@@ -125,7 +118,7 @@ export function Player({ spawn, yaw = 0, bounds, demo = false, demoPath, speed =
       window.removeEventListener('keyup', ku)
       if (document.pointerLockElement === el) document.exitPointerLock()
     }
-  }, [gl])
+  }, [gl, frozen])
 
   useFrame((_, rawDelta) => {
     const delta = Math.min(rawDelta, 0.05)

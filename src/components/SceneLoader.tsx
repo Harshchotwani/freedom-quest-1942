@@ -9,14 +9,14 @@ const LINES = [
   'Opening the lane',
 ]
 
-const MIN_MS = 1100
+const MIN_MS = 1600
 
-/**
- * Covers the canvas while the room builds itself. Rooms are mostly procedural,
- * so this cannot wait on a download count alone: it shows for a moment, then
- * leaves as soon as nothing is still loading.
- */
-export function SceneLoader() {
+type Props = {
+  /** True after the first WebGL frame has actually been drawn. */
+  painted?: boolean
+}
+
+export function SceneLoader({ painted = false }: Props) {
   const { active, progress, total } = useProgress()
   const [visible, setVisible] = useState(true)
   const [ready, setReady] = useState(false)
@@ -31,23 +31,23 @@ export function SceneLoader() {
     }
   }, [])
 
-  const settled = !active && (total === 0 || progress >= 100)
+  const settled = painted && !active && (total === 0 || progress >= 99)
 
   useEffect(() => {
     if (!ready || !settled) return
-    const t = window.setTimeout(() => setVisible(false), 380)
+    const t = window.setTimeout(() => setVisible(false), 420)
     return () => window.clearTimeout(t)
   }, [ready, settled])
 
   if (!visible) return null
 
-  const shown = total === 0 ? (ready ? 100 : 60) : progress
+  const shown = !painted ? Math.min(88, 18 + (ready ? 40 : line * 12)) : total === 0 ? 100 : progress
 
   return (
     <div className="loader" style={{ opacity: ready && settled ? 0 : 1 }}>
       <div className="loader-inner">
         <p className="eyebrow" style={{ color: '#9d8a63' }}>
-          Bombay · August 1942
+          PROJECT 1942
         </p>
         <p key={line} className="display title-hit text-2xl mt-3">
           {LINES[line]}
@@ -55,7 +55,7 @@ export function SceneLoader() {
         <div className="loader-bar">
           <span className="loader-fill" style={{ width: `${Math.max(8, shown)}%` }} />
         </div>
-        <p className="loader-pct">{Math.round(shown)}%</p>
+        <p className="loader-pct">{painted ? 'Entering the lane' : 'Building the scene'} · {Math.round(shown)}%</p>
       </div>
     </div>
   )

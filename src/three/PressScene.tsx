@@ -10,6 +10,7 @@ import { box, setColliders, type AABB } from './collision'
 type Props = {
   onSelect: (id: 'press' | 'stack') => void
   solved: boolean
+  focus?: string | null
 }
 
 /** One instanced placement inside a Cluster. */
@@ -310,7 +311,7 @@ const COLLIDERS: AABB[] = [
   box(-7.75, 2.9, 0.8, 0.8),
 ]
 
-export function PressScene({ onSelect, solved }: Props) {
+export function PressScene({ onSelect, solved, focus = null }: Props) {
   useOnlyMotivatedLight(0.04, 0.07, 0.09)
 
   useEffect(() => {
@@ -355,8 +356,8 @@ export function PressScene({ onSelect, solved }: Props) {
 
       <DustMotes count={200} radius={7} color="#d8bd8a" />
 
-      <Hotspot position={[-1.15, 1.5, -0.35]} label="The press" onSelect={() => onSelect('press')} />
-      <Hotspot position={[2.35, 0.5, -1.55]} label="Fresh sheets" done={solved} pickup onSelect={() => onSelect('stack')} />
+      <Hotspot position={[-1.15, 1.5, -0.35]} label="The press" focus={focus === 'press'} onSelect={() => onSelect('press')} />
+      <Hotspot position={[2.35, 0.5, -1.55]} label="Fresh sheets" done={solved} pickup focus={focus === 'stack' || focus === 'press'} onSelect={() => onSelect('stack')} />
 
       {/* Once the pamphlet is set, a finished bundle appears on the imposing stone */}
       {solved && (

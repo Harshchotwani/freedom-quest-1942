@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useGame } from '../game/GameContext'
 import type { Screen } from '../game/types'
 
@@ -6,12 +6,16 @@ const ORDER: Screen[] = ['landing', 'intro', 'character', 'alley', 'map', 'press
 
 export function Chrome() {
   const { state, dispatch } = useGame()
+  const [open, setOpen] = useState(false)
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if ((e.target as HTMLElement)?.tagName === 'INPUT') return
       if (e.key === 'p' || e.key === 'P') dispatch({ type: 'TOGGLE_PRESENTATION' })
-      if (e.key === 'Escape') dispatch({ type: 'OVERLAY', overlay: 'none' })
+      if (e.key === 'Escape') {
+        dispatch({ type: 'OVERLAY', overlay: 'none' })
+        setOpen(false)
+      }
       if (!state.presentation) return
       const i = ORDER.indexOf(state.screen)
       if (e.key === 'ArrowRight' && !e.repeat) dispatch({ type: 'GOTO', screen: ORDER[Math.min(ORDER.length - 1, i + 1)] })
@@ -23,24 +27,33 @@ export function Chrome() {
 
   useAmbient(state.sound, state.screen)
 
+  if (state.screen === 'landing') return null
+
   return (
     <div className="corner-tools">
-      <button type="button" className="quiet-btn" onClick={() => dispatch({ type: 'TOGGLE_SOUND' })}>
-        {state.sound ? 'Sound on' : 'Sound off'}
+      <button type="button" className="quiet-btn" onClick={() => setOpen((v) => !v)}>
+        {open ? 'Close' : 'Settings'}
       </button>
-      <button type="button" className="quiet-btn" onClick={() => dispatch({ type: 'TOGGLE_PRESENTATION' })}>
-        {state.presentation ? 'Presenting' : 'Present'}
-      </button>
-      {state.screen !== 'landing' && (
-        <button type="button" className="quiet-btn" onClick={() => dispatch({ type: 'RESET' })}>
-          Restart
-        </button>
+      {open && (
+        <div className="settings-pop">
+          <button type="button" className="quiet-btn" onClick={() => dispatch({ type: 'TOGGLE_SOUND' })}>
+            Sound {state.sound ? 'on' : 'off'}
+          </button>
+          <button type="button" className="quiet-btn" onClick={() => dispatch({ type: 'TOGGLE_GUIDE' })}>
+            Guide {state.guide ? 'on' : 'off'}
+          </button>
+          <button type="button" className="quiet-btn" onClick={() => dispatch({ type: 'TOGGLE_PRESENTATION' })}>
+            {state.presentation ? 'Presenting' : 'Present'}
+          </button>
+          <button type="button" className="quiet-btn" onClick={() => dispatch({ type: 'RESET' })}>
+            Restart
+          </button>
+        </div>
       )}
     </div>
   )
 }
 
-/** Room tone built in the browser: filtered noise for rain, a lower rumble for interiors. */
 function useAmbient(on: boolean, screen: Screen) {
   const ctxRef = useRef<AudioContext | null>(null)
   const nodes = useRef<{ src: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode } | null>(null)
@@ -76,7 +89,6 @@ function useAmbient(on: boolean, screen: Screen) {
     filter.connect(gain)
     gain.connect(ctx.destination)
     src.start()
-    // Sits under the score rather than beside it.
     gain.gain.setTargetAtTime(screen === 'alley' ? 0.045 : 0.028, ctx.currentTime, 0.6)
     nodes.current = { src, gain, filter }
 

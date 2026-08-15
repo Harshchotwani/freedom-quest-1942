@@ -1,5 +1,5 @@
 import { ExplorerPortrait } from './ExplorerPortrait'
-import { EXPLORER } from '../game/data'
+import { EXPLORER, TITLE } from '../game/data'
 import { useGame } from '../game/GameContext'
 
 export function CharacterSelect() {
@@ -8,7 +8,7 @@ export function CharacterSelect() {
   return (
     <main className="paper-bg min-h-dvh flex items-center">
       <div className="relative z-10 mx-auto max-w-4xl w-full px-4 py-10 sm:px-8">
-        <p className="eyebrow">Personal file · opened once</p>
+        <p className="eyebrow">{TITLE} · personal file · opened once</p>
         <h1 className="display text-4xl sm:text-5xl mt-2">One boy. One night. One lane.</h1>
         <span className="tri-rule mt-4" />
 

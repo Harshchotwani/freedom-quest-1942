@@ -11,6 +11,7 @@ type Props = {
   onSelect: (id: 'quit' | 'voices' | 'locked') => void
   unlocked: boolean
   opened: string[]
+  focus?: string | null
 }
 
 /** One instanced placement inside a Cluster. */
@@ -48,21 +49,26 @@ const TRIM: Place[] = [
   { p: [HW - 0.06, 0.11, MID], s: [0.12, 0.22, LEN] },
   { p: [0, 0.11, Z_FAR + 0.06], s: [HW * 2, 0.22, 0.12] },
   { p: [0, 0.11, Z_NEAR - 0.06], s: [HW * 2, 0.22, 0.12] },
-  { p: [-HW + 0.09, 3.66, MID], s: [0.18, 0.16, LEN] },
-  { p: [HW - 0.09, 3.66, MID], s: [0.18, 0.16, LEN] },
+  { p: [-HW + 0.09, 4.14, MID], s: [0.18, 0.16, LEN] },
+  { p: [HW - 0.09, 4.14, MID], s: [0.18, 0.16, LEN] },
 ]
 
 /* --------------------------------------------------------- wall cabinets */
 
+/**
+ * Cabinet backs stand clear of the skirting rather than through it, so the run
+ * sits 0.44 off the wall centreline.
+ */
+const CAB_X = 5.16
 /** Both runs break for an alcove: the west for the flag, the east for the maps. */
 const CAB_Z = Array.from({ length: 10 }, (_, i) => 5.2 - i * 1.66)
 const WEST_Z = CAB_Z.filter((_, i) => i !== 2 && i !== 3)
 const EAST_Z = CAB_Z.filter((_, i) => i !== 6)
 const CARCASSES: Place[] = [
-  ...EAST_Z.map((z) => ({ p: [5.29, 1.45, z] as [number, number, number] })),
-  ...WEST_Z.map((z) => ({ p: [-5.29, 1.45, z] as [number, number, number] })),
+  ...EAST_Z.map((z) => ({ p: [CAB_X, 1.45, z] as [number, number, number] })),
+  ...WEST_Z.map((z) => ({ p: [-CAB_X, 1.45, z] as [number, number, number] })),
 ]
-const PLINTHS: Place[] = CARCASSES.map((c) => ({ p: [c.p[0], 0.09, c.p[2]] }))
+const PLINTHS: Place[] = CARCASSES.map((c) => ({ p: [c.p[0] - Math.sign(c.p[0]) * 0.02, 0.09, c.p[2]] }))
 
 const ROW_Y = [0.42, 0.87, 1.32, 1.77, 2.22, 2.67]
 const COL_Z = [-0.53, 0, 0.53]
@@ -77,33 +83,61 @@ function bank(zs: number[], x: number, dx: number, dy: number, rot?: [number, nu
   return out
 }
 
-const DRAWERS: Place[] = [...bank(EAST_Z, 5.29, -0.35, 0), ...bank(WEST_Z, -5.29, 0.35, 0)]
-const HANDLES: Place[] = [...bank(EAST_Z, 5.29, -0.39, -0.09), ...bank(WEST_Z, -5.29, 0.39, -0.09)]
+const DRAWERS: Place[] = [...bank(EAST_Z, CAB_X, -0.35, 0), ...bank(WEST_Z, -CAB_X, 0.35, 0)]
+const HANDLES: Place[] = [...bank(EAST_Z, CAB_X, -0.39, -0.09), ...bank(WEST_Z, -CAB_X, 0.39, -0.09)]
 const LABELS: Place[] = [
-  ...bank(EAST_Z, 5.29, -0.385, 0.1, [0, -Math.PI / 2, 0]),
-  ...bank(WEST_Z, -5.29, 0.385, 0.1, [0, Math.PI / 2, 0]),
+  ...bank(EAST_Z, CAB_X, -0.385, 0.1, [0, -Math.PI / 2, 0]),
+  ...bank(WEST_Z, -CAB_X, 0.385, 0.1, [0, Math.PI / 2, 0]),
 ]
 
+/* Two tiers of bound volumes above each cabinet run. */
+const SHELF_TIERS = [3.03, 3.63]
+const SHELF_X = 5.25
+const SHELF_BOARDS: Place[] = SHELF_TIERS.flatMap((y) => [
+  { p: [SHELF_X, y - 0.03, MID] as [number, number, number], s: [0.68, 0.06, LEN - 1] as [number, number, number] },
+  { p: [-SHELF_X, y - 0.03, MID] as [number, number, number], s: [0.68, 0.06, LEN - 1] as [number, number, number] },
+])
+/** Uprights carrying the upper board, set back behind the spines. */
+const SHELF_ENDS: Place[] = [5.86, 1.68, -2.5, -6.68, -10.86].flatMap((z) => [
+  { p: [5.5, 3.3, z] as [number, number, number] },
+  { p: [-5.5, 3.3, z] as [number, number, number] },
+])
 const BOOK_TINTS = ['#3d1f16', '#26301c', '#2a2338', '#4a3318', '#1d2a33', '#3d2e1e']
-const SHELF_BOOKS: Place[] = Array.from({ length: 132 }, (_, i) => {
-  const sy = 0.8 + rnd(i, 2) * 0.42
-  const tier = i % 4 < 2 ? 3.04 : 3.64
-  return {
-    p: [i % 2 === 0 ? 5.2 : -5.2, tier + 0.17 * sy, 4.9 - Math.floor(i / 4) * 0.47 - rnd(i) * 0.03],
-    r: [0, 0, (rnd(i, 3) - 0.5) * 0.1],
-    s: [1, sy, 0.62 + rnd(i, 4) * 0.7],
-    c: BOOK_TINTS[i % 6],
-  }
-})
 
-/** Files tied in string bundles, wedged in wherever a shelf has a gap. */
+/** Packed spine by spine down the run, with the odd gap where one was pulled. */
+function shelveBooks(): Place[] {
+  const out: Place[] = []
+  let n = 0
+  for (const x of [SHELF_X - 0.05, -SHELF_X + 0.05]) {
+    for (const tier of SHELF_TIERS) {
+      let z = 5.72
+      while (z > -10.6) {
+        const thick = 0.05 + rnd(n, 4) * 0.08
+        const sy = 0.78 + rnd(n, 2) * 0.4
+        z -= thick / 2
+        out.push({
+          p: [x, tier + 0.005 + 0.17 * sy, z],
+          r: [0, 0, (rnd(n, 3) - 0.5) * 0.05],
+          s: [1, sy, thick / 0.055],
+          c: BOOK_TINTS[n % 6],
+        })
+        z -= thick / 2 + (rnd(n, 7) < 0.1 ? 0.19 : 0.005)
+        n++
+      }
+    }
+  }
+  return out
+}
+const SHELF_BOOKS: Place[] = shelveBooks()
+
+/** Files tied in string bundles, stacked on the floor against the cabinets. */
 const BUNDLE_AT: [number, number, number][] = [
-  [5.18, 3.16, -1.2],
-  [5.18, 3.16, -1.62],
-  [-5.18, 3.76, 0.6],
-  [-5.18, 3.16, -4.3],
-  [5.18, 3.76, -6.1],
-  [-5.18, 3.16, -8.2],
+  [-4.55, 0.11, 2.02],
+  [-4.57, 0.33, 2.06],
+  [4.55, 0.11, -6.9],
+  [4.53, 0.33, -6.86],
+  [-4.55, 0.11, -6.4],
+  [4.57, 0.11, 4.9],
 ]
 const BUNDLES: Place[] = BUNDLE_AT.map((p, i) => ({ p, r: [0, 0, (rnd(i, 9) - 0.5) * 0.06] }))
 const BUNDLE_TIES: Place[] = BUNDLE_AT.flatMap((p) => [
@@ -115,24 +149,32 @@ const BUNDLE_TIES: Place[] = BUNDLE_AT.flatMap((p) => [
 
 const FILE_TINTS = ['#4c412e', '#40382a', '#544733']
 const BOX_AT: Place[] = [
-  { p: [-4.5, 0.19, 4.7], r: [0, 0.12, 0] },
-  { p: [-4.5, 0.57, 4.66], r: [0, -0.16, 0] },
-  { p: [-4.48, 0.95, 4.72], r: [0, 0.3, 0] },
-  { p: [-4.35, 0.19, 3.95], r: [0, -0.4, 0] },
-  { p: [4.4, 0.19, -9.3], r: [0, 0.2, 0] },
-  { p: [4.42, 0.57, -9.26], r: [0, -0.1, 0] },
-  { p: [-4.4, 0.19, -9.7], r: [0, 0.5, 0] },
-  { p: [-4.42, 0.57, -9.66], r: [0, 0.1, 0] },
-  { p: [-4.4, 0.95, -9.74], r: [0, -0.35, 0] },
+  { p: [-4.44, 0.19, 4.7], r: [0, 0.12, 0] },
+  { p: [-4.44, 0.57, 4.66], r: [0, -0.16, 0] },
+  { p: [-4.42, 0.95, 4.72], r: [0, 0.3, 0] },
+  { p: [-4.3, 0.19, 3.95], r: [0, -0.4, 0] },
+  { p: [4.34, 0.19, -9.3], r: [0, 0.2, 0] },
+  { p: [4.36, 0.57, -9.26], r: [0, -0.1, 0] },
   { p: [3.6, 0.19, 5.1], r: [0, 0.6, 0] },
+  { p: [3.62, 0.57, 5.06], r: [0, -0.24, 0] },
+  { p: [-1.55, 0.19, -1.75], r: [0, 0.44, 0] },
+  { p: [-1.5, 0.57, -1.72], r: [0, 0.1, 0] },
 ]
 const BOXES: Place[] = BOX_AT.map((b, i) => ({ ...b, c: FILE_TINTS[i % 3] }))
-const BOX_LABELS: Place[] = BOX_AT.map((b) => ({
-  p: [b.p[0], b.p[1] + 0.04, b.p[2] + 0.176],
-  r: [0, b.r?.[1] ?? 0, 0],
-}))
+const BOX_LABELS: Place[] = BOX_AT.map((b) => {
+  const ry = b.r?.[1] ?? 0
+  return {
+    p: [b.p[0] + Math.sin(ry) * 0.176, b.p[1] + 0.04, b.p[2] + Math.cos(ry) * 0.176] as [number, number, number],
+    r: [0, ry, 0] as [number, number, number],
+  }
+})
 
-const LADDER_RUNGS: Place[] = Array.from({ length: 8 }, (_, i) => ({ p: [0, 0.28 + i * 0.32, 0] }))
+/** Treads tracked onto the lean of the stiles so nothing floats off the rails. */
+const LADDER_LEAN = 0.1
+const LADDER_RUNGS: Place[] = Array.from({ length: 8 }, (_, i) => {
+  const y = 0.28 + i * 0.32
+  return { p: [0, y, -0.023 + (y + 0.003) * Math.tan(LADDER_LEAN)] as [number, number, number] }
+})
 
 const CHAIR_AT: { p: [number, number, number]; r: number }[] = [
   { p: [0.75, 0, 0.72], r: 0.2 },
@@ -165,8 +207,8 @@ const CHAIR_LEGS: Place[] = CHAIR_AT.flatMap((c) =>
 const FRAMES: { p: [number, number, number]; r: [number, number, number]; s: [number, number]; n: [number, number, number] }[] = [
   { p: [-1.4, 1.45, -11.32], r: [0, 0, 0], s: [0.62, 0.8], n: [0, 0, 0.022] },
   { p: [1.4, 1.45, -11.32], r: [0, 0, 0], s: [0.62, 0.8], n: [0, 0, 0.022] },
-  { p: [-1.4, 2.36, -11.32], r: [0, 0, 0], s: [0.5, 0.62], n: [0, 0, 0.022] },
-  { p: [1.4, 2.36, -11.32], r: [0, 0, 0], s: [0.5, 0.62], n: [0, 0, 0.022] },
+  { p: [-2.1, 2.36, -11.32], r: [0, 0, 0], s: [0.5, 0.62], n: [0, 0, 0.022] },
+  { p: [2.1, 2.36, -11.32], r: [0, 0, 0], s: [0.5, 0.62], n: [0, 0, 0.022] },
   { p: [5.54, 2.15, -4.3], r: [0, -Math.PI / 2, 0], s: [0.54, 0.68], n: [-0.022, 0, 0] },
   { p: [5.54, 2.15, -5.3], r: [0, -Math.PI / 2, 0], s: [0.46, 0.58], n: [-0.022, 0, 0] },
 ]
@@ -199,7 +241,7 @@ const PIGEON_COLS = 6
 const PIGEON_ROWS = 5
 const PIGEON_W = 2.3
 const PIGEON_H = 1.9
-const PIGEON_Z = -11.05
+const PIGEON_Z = -10.95
 
 const PIGEON_SHELVES: Place[] = PIGEON_X.flatMap((x) =>
   Array.from({ length: PIGEON_ROWS + 1 }, (_, r) => ({
@@ -211,54 +253,61 @@ const PIGEON_DIVIDERS: Place[] = PIGEON_X.flatMap((x) =>
     p: [x - PIGEON_W / 2 + (c * PIGEON_W) / PIGEON_COLS, 0.18 + PIGEON_H / 2, PIGEON_Z] as [number, number, number],
   })),
 )
-/** A little over half the holes hold a rolled or folded return. */
+/** A little over half the holes still hold a folded return. */
 const PIGEON_FILL: Place[] = PIGEON_X.flatMap((x, u) =>
-  Array.from({ length: PIGEON_COLS * PIGEON_ROWS }, (_, i) => ({ i, x })).flatMap(({ i }) => {
-    if (rnd(i + u * 41, 5) < 0.42) return []
-    const c = i % PIGEON_COLS
-    const r = Math.floor(i / PIGEON_COLS)
-    return [
-      {
-        p: [
-          x - PIGEON_W / 2 + ((c + 0.5) * PIGEON_W) / PIGEON_COLS,
-          0.28 + (r * PIGEON_H) / PIGEON_ROWS,
-          PIGEON_Z + 0.04,
-        ] as [number, number, number],
-        r: [0, 0, (rnd(i + u * 41, 7) - 0.5) * 0.2] as [number, number, number],
-        s: [0.7 + rnd(i + u * 41, 11) * 0.3, 1, 1] as [number, number, number],
-      },
-    ]
-  }),
+  Array.from({ length: PIGEON_COLS * PIGEON_ROWS }, (_, i) => i)
+    .filter((i) => rnd(i + u * 41, 5) >= 0.42)
+    .map((i) => ({
+      p: [
+        x - PIGEON_W / 2 + (((i % PIGEON_COLS) + 0.5) * PIGEON_W) / PIGEON_COLS,
+        0.295 + (Math.floor(i / PIGEON_COLS) * PIGEON_H) / PIGEON_ROWS,
+        PIGEON_Z + 0.04,
+      ] as [number, number, number],
+      r: [0, 0, (rnd(i + u * 41, 7) - 0.5) * 0.2] as [number, number, number],
+      s: [0.7 + rnd(i + u * 41, 11) * 0.3, 1, 1] as [number, number, number],
+    })),
 )
 
 /* -------------------------------------------------------------- colliders */
 
 const COLLIDERS: AABB[] = [
+  /* shell */
   box(0, Z_FAR - 0.5, HW * 2 + 2, 1),
   box(0, Z_NEAR + 0.5, HW * 2 + 2, 1),
   box(-HW - 0.5, MID, 1, LEN + 2),
   box(HW + 0.5, MID, 1, LEN + 2),
-  box(5.29, MID, 0.72, LEN),
-  box(-5.29, MID, 0.72, LEN),
-  box(0, -4.8, 5.4, 1.6),
-  box(0, -8.4, 3.6, 1.4),
-  box(0, -0.4, 2.8, 1.5),
-  box(-3.4, -7.2, 1.5, 2.8),
-  box(3.4, -8.0, 1.5, 2.8),
-  box(3.5, 3.4, 1.5, 2.8),
-  box(5.15, -4.76, 0.9, 1.7),
-  box(4.5, 1.4, 0.8, 0.8),
-  box(-5.0, 1.05, 0.9, 1.4),
-  box(-4.5, 4.4, 1.1, 1.8),
-  box(-4.4, -9.5, 1.1, 1.2),
-  box(4.4, -9.3, 0.8, 0.8),
-  box(4.6, -2.2, 0.8, 1.0),
-  box(-3.5, -11.05, 2.5, 0.7),
-  box(3.5, -11.05, 2.5, 0.7),
-  box(-2.2, 2.2, 1.2, 0.8),
+  /* cabinet runs */
+  box(CAB_X + 0.03, MID, 0.82, LEN),
+  box(-CAB_X - 0.03, MID, 0.82, LEN),
+  /* catalogue islands and reading tables */
+  box(0, -4.8, 5.45, 1.62),
+  box(0, -8.4, 3.65, 1.42),
+  box(0, -0.4, 2.7, 1.4),
+  box(-3.4, -7.2, 1.4, 2.7),
+  box(3.4, -8.0, 1.4, 2.7),
+  box(3.5, 3.4, 1.4, 2.7),
+  /* fixed furniture */
+  box(5.05, -4.76, 0.9, 1.7),
+  box(4.5, 1.4, 0.68, 0.68),
+  box(-5.0, 1.05, 0.76, 1.3),
+  box(4.58, -2.2, 0.6, 0.78),
+  box(-2.2, 2.2, 1.3, 1.05),
+  box(-2.9, -3.4, 0.65, 0.6),
+  box(-3.5, PIGEON_Z, 2.5, 0.7),
+  box(3.5, PIGEON_Z, 2.5, 0.7),
+  /* stacked boxes, bundles and the shrouded pile */
+  box(-4.3, -9.5, 1.3, 1.4),
+  box(-4.4, 4.35, 0.9, 1.6),
+  box(4.35, -9.28, 0.6, 0.6),
+  box(3.61, 5.08, 0.6, 0.6),
+  box(-1.52, -1.73, 0.7, 0.7),
+  box(-4.55, 2.04, 0.55, 0.5),
+  box(-4.55, -6.4, 0.5, 0.4),
+  box(4.54, -6.88, 0.55, 0.5),
+  box(4.57, 4.9, 0.5, 0.4),
 ]
 
-export function VaultScene({ onSelect, unlocked, opened }: Props) {
+export function VaultScene({ onSelect, unlocked, opened, focus = null }: Props) {
   useOnlyMotivatedLight(0.05, 0.09, 0.12)
 
   useEffect(() => {
@@ -318,7 +367,7 @@ export function VaultScene({ onSelect, unlocked, opened }: Props) {
         <PaperMaterial color="#b8ad90" />
       </Cluster>
 
-      <Pendant position={[0, 4.42, -3]} />
+      <Pendant position={[0, CEIL, -3]} />
 
       <DustMotes count={230} radius={7} color="#e0c795" />
 
@@ -326,12 +375,14 @@ export function VaultScene({ onSelect, unlocked, opened }: Props) {
         position={[-1.6, 1.95, -3.9]}
         label="Quit India, 1942"
         done={opened.includes('quit')}
+        focus={focus === 'quit'}
         onSelect={() => onSelect('quit')}
       />
       <Hotspot
         position={[1.6, 1.95, -3.9]}
         label="Voices of 1942"
         done={opened.includes('voices')}
+        focus={focus === 'voices'}
         onSelect={() => onSelect('voices')}
       />
       <Hotspot
@@ -339,6 +390,7 @@ export function VaultScene({ onSelect, unlocked, opened }: Props) {
         label={unlocked ? 'Open drawer' : 'Sealed drawer'}
         color={unlocked ? '#f0c46a' : '#8fa2c0'}
         done={!unlocked}
+        focus={focus === 'locked'}
         onSelect={() => onSelect('locked')}
       />
     </group>
@@ -552,12 +604,12 @@ function Hall() {
         <WoodMaterial color="#7a663f" />
       </Cluster>
 
-      {/* Hidden gem: a mouse hole in the skirting, and what it dragged out */}
-      <mesh position={[-5.52, 0.1, 3.62]} rotation={[0, Math.PI / 2, 0]}>
+      {/* Hidden gem: a mouse hole in the alcove skirting, and what it dragged out */}
+      <mesh position={[-5.477, 0.1, 2.5]} rotation={[0, Math.PI / 2, 0]}>
         <circleGeometry args={[0.075, 12, 0, Math.PI]} />
         <meshStandardMaterial color="#080605" roughness={1} />
       </mesh>
-      <mesh position={[-5.33, 0.006, 3.5]} rotation={[-Math.PI / 2, 0, 0.7]}>
+      <mesh position={[-5.31, 0.006, 2.4]} rotation={[-Math.PI / 2, 0, 0.7]}>
         <planeGeometry args={[0.09, 0.13]} />
         <PaperMaterial color="#b0a488" double />
       </mesh>
@@ -590,18 +642,13 @@ function WallCabinets() {
         <PaperMaterial />
       </Cluster>
 
-      <Cluster
-        items={[
-          { p: [5.25, 3, MID], s: [0.68, 0.06, LEN - 1] },
-          { p: [-5.25, 3, MID], s: [0.68, 0.06, LEN - 1] },
-          { p: [5.25, 3.6, MID], s: [0.68, 0.06, LEN - 1] },
-          { p: [-5.25, 3.6, MID], s: [0.68, 0.06, LEN - 1] },
-        ]}
-        cast
-        receive
-      >
+      <Cluster items={SHELF_BOARDS} cast receive>
         <boxGeometry args={[1, 1, 1]} />
         <WoodMaterial color="#7f6a45" />
+      </Cluster>
+      <Cluster items={SHELF_ENDS} cast receive>
+        <boxGeometry args={[0.14, 0.54, 0.06]} />
+        <WoodMaterial color="#7a6642" />
       </Cluster>
       <Cluster items={SHELF_BOOKS} cast>
         <boxGeometry args={[0.42, 0.34, 0.055]} />
@@ -712,6 +759,15 @@ function CardBank({
   )
 }
 
+/** Slips standing in the card tray pulled out onto every reading table. */
+const CARD_SLIPS: Place[] = Array.from({ length: 14 }, (_, i) => {
+  const along = 0.18 - i * 0.026
+  return {
+    p: [-0.1 + Math.sin(-0.18) * along, 0.965, -0.4 + Math.cos(-0.18) * along] as [number, number, number],
+    r: [0, -0.18, (rnd(i, 3) - 0.5) * 0.12] as [number, number, number],
+  }
+})
+
 /** Reading table. The near one carries the room's key light. */
 function ReadingTable({
   position,
@@ -764,16 +820,7 @@ function ReadingTable({
         <boxGeometry args={[0.24, 0.1, 0.44]} />
         <WoodMaterial color="#93794f" />
       </mesh>
-      <Cluster
-        items={Array.from({ length: 14 }, (_, i) => ({
-          p: [-0.1 + Math.sin(-0.18) * (0.18 - i * 0.026), 0.925, -0.4 + Math.cos(-0.18) * (0.18 - i * 0.026)] as [
-            number,
-            number,
-            number,
-          ],
-          r: [0, -0.18, (rnd(i, 3) - 0.5) * 0.12] as [number, number, number],
-        }))}
-      >
+      <Cluster items={CARD_SLIPS}>
         <planeGeometry args={[0.2, 0.13]} />
         <PaperMaterial color="#bdb194" double />
       </Cluster>
@@ -815,7 +862,7 @@ function ReadingTable({
  */
 function ReadingLamp({ key_ }: { key_: boolean }) {
   return (
-    <group position={[0.95, 0.81, -0.32]}>
+    <group position={[0.95, 0.83, -0.32]}>
       <mesh castShadow>
         <cylinderGeometry args={[0.12, 0.155, 0.05, 18]} />
         <BrassMaterial roughness={0.45} />
@@ -826,7 +873,18 @@ function ReadingLamp({ key_ }: { key_: boolean }) {
       </mesh>
       <mesh position={[0, 0.42, 0]} castShadow>
         <cylinderGeometry args={[0.1, 0.27, 0.2, 20, 1, true]} />
-        <meshStandardMaterial color="#14periodic" />
+        <meshStandardMaterial color="#123d2a" metalness={0.3} roughness={0.42} />
+      </mesh>
+      {/* Milk-glass lining: what actually makes the pool of light warm */}
+      <mesh position={[0, 0.42, 0]}>
+        <cylinderGeometry args={[0.094, 0.262, 0.2, 20, 1, true]} />
+        <meshStandardMaterial
+          color="#e8dcc4"
+          emissive="#ffc888"
+          emissiveIntensity={0.55}
+          roughness={0.85}
+          side={THREE.BackSide}
+        />
       </mesh>
       <mesh position={[0, 0.36, 0]} raycast={() => null}>
         <sphereGeometry args={[0.055, 12, 12]} />
@@ -852,15 +910,15 @@ function ReadingLamp({ key_ }: { key_: boolean }) {
 function RollingLadder() {
   return (
     <group>
-      <mesh position={[4.86, 2.82, MID]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+      <mesh position={[4.78, 2.8, MID]} rotation={[Math.PI / 2, 0, 0]} castShadow>
         <cylinderGeometry args={[0.025, 0.025, LEN - 1, 8]} />
         <BrassMaterial color="#9a814f" roughness={0.5} />
       </mesh>
-      <group position={[4.6, 0, -2.2]} rotation={[0, Math.PI / 2, 0]}>
+      <group position={[4.5, 0, -2.2]} rotation={[0, Math.PI / 2, 0]}>
         <Cluster
           items={[
-            { p: [-0.28, 1.42, 0.12], r: [0.1, 0, 0] },
-            { p: [0.28, 1.42, 0.12], r: [0.1, 0, 0] },
+            { p: [-0.28, 1.42, 0.12], r: [LADDER_LEAN, 0, 0] },
+            { p: [0.28, 1.42, 0.12], r: [LADDER_LEAN, 0, 0] },
           ]}
           cast
         >
@@ -871,7 +929,13 @@ function RollingLadder() {
           <boxGeometry args={[0.56, 0.05, 0.14]} />
           <WoodMaterial color="#93794f" />
         </Cluster>
-        <Cluster items={[{ p: [-0.28, 0.05, 0.26] }, { p: [0.28, 0.05, 0.26] }]} cast>
+        <Cluster
+          items={[
+            { p: [-0.28, 0.052, -0.023], r: [Math.PI / 2, 0, 0] },
+            { p: [0.28, 0.052, -0.023], r: [Math.PI / 2, 0, 0] },
+          ]}
+          cast
+        >
           <cylinderGeometry args={[0.055, 0.055, 0.04, 10]} />
           <BrassMaterial roughness={0.45} />
         </Cluster>
@@ -884,7 +948,7 @@ function RollingLadder() {
 function MapChest() {
   const drawers = useMemo<Place[]>(() => Array.from({ length: 7 }, (_, i) => ({ p: [-0.37, 0.18 + i * 0.155, 0] })), [])
   return (
-    <group position={[5.15, 0, -4.76]}>
+    <group position={[5.05, 0, -4.76]}>
       <mesh position={[0, 0.6, 0]} castShadow receiveShadow>
         <boxGeometry args={[0.74, 1.2, 1.5]} />
         <WoodMaterial color="#7a6642" />
@@ -976,7 +1040,7 @@ function Trolley() {
         items={[
           { p: [-0.16, 0.5, 0.02], r: [0, 0.1, 0], c: '#4c412e' },
           { p: [-0.14, 0.88, 0.05], r: [0, -0.22, 0], c: '#544733' },
-          { p: [0.32, 0.5, -0.06], r: [0, 0.4, 0], c: '#40382a' },
+          { p: [0.26, 0.5, -0.06], r: [0, 0.4, 0], c: '#40382a' },
         ]}
         cast
         receive
@@ -1018,7 +1082,7 @@ function StepStool() {
 /** A run of boxes nobody has catalogued, under a dust sheet. */
 function ShroudedStack() {
   return (
-    <group position={[-4.4, 0, -9.5]} rotation={[0, 0.2, 0]}>
+    <group position={[-4.3, 0, -9.5]} rotation={[0, 0.2, 0]}>
       <mesh position={[0, 0.36, 0]} castShadow receiveShadow>
         <boxGeometry args={[0.9, 0.72, 1]} />
         <WoodMaterial color="#63512f" />
@@ -1027,14 +1091,15 @@ function ShroudedStack() {
         <boxGeometry args={[1.04, 0.1, 1.14]} />
         <ClothMaterial color="#6e6754" />
       </mesh>
+      {/* Three hanging faces of the dust sheet; the fourth is against the wall */}
       <Cluster
         items={[
-          { p: [-0.52, 0.4, 0], r: [0, 0, 0.06] },
-          { p: [0.52, 0.4, 0], r: [0, 0, -0.06] },
-          { p: [0, 0.4, 0.58], r: [0, Math.PI / 2, 0.04] },
+          { p: [-0.52, 0.4, 0], r: [0, -Math.PI / 2, 0.05] },
+          { p: [0.52, 0.4, 0], r: [0, Math.PI / 2, -0.05] },
+          { p: [0, 0.4, 0.58], r: [0, 0, 0.04] },
         ]}
       >
-        <planeGeometry args={[1.02, 0.78]} />
+        <planeGeometry args={[1.1, 0.74]} />
         <ClothMaterial color="#6e6754" double />
       </Cluster>
     </group>
@@ -1143,7 +1208,7 @@ function VaultClock() {
     if (hand.current) hand.current.rotation.z = -state.clock.elapsedTime * 0.08
   })
   return (
-    <group position={[0, 4.02, Z_FAR + 0.16]}>
+    <group position={[3.4, 2.85, Z_FAR + 0.06]}>
       <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
         <cylinderGeometry args={[0.26, 0.26, 0.09, 20]} />
         <WoodMaterial color="#5b4a2c" />

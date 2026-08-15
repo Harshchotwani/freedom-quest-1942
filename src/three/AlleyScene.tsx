@@ -11,6 +11,7 @@ type Props = {
   letterDone: boolean
   meetingDone: boolean
   stampDone: boolean
+  focus?: string | null
 }
 
 /* ------------------------------------------------------------------ *
@@ -127,11 +128,14 @@ const WINDOWS = (() => {
   for (const f of FACADES) {
     const r = rand(f.seed)
     const yaw = wallYaw(f.side)
-    const rows = [4.6, 7.5, 10.4].filter((y) => y < f.height - 1.6)
-    const cols = f.depth > 7 ? [-f.depth / 3.2, 0, f.depth / 3.2] : [-f.depth / 4.6, f.depth / 4.6]
+    const rows = [4.6, 7.5, 10.4, 13.3].filter((y) => y < f.height - 1.6)
+    const cols = [-f.depth / 3.2, 0, f.depth / 3.2]
 
     for (const y of rows) {
       for (const lx of cols) {
+        // an oriel already is the window on the floor it projects from
+        const inOriel = y < ORIEL_Y + ORIEL_H && f.oriels.some((o) => Math.abs(o - lx) < ORIEL_W / 2 + 0.45)
+        if (inOriel) continue
         const out = (f.overhang > 0 && y > OVERHANG_Y ? f.overhang : 0) + 0.04
         const w = 0.8 + r() * 0.2
         const h = 1.15 + r() * 0.25
@@ -256,7 +260,7 @@ const CLUSTERS: Cluster[] = [
   { x: -4.65, z: -10.6, span: 2.2, normal: 1, count: 9, seed: 29 },
   { x: 4.2, z: -3.2, span: 1.7, normal: -1, count: 10, seed: 31 },
   { x: 4.2, z: 0.0, span: 1.2, normal: -1, count: 8, seed: 43 },
-  { x: 4.75, z: -9.4, span: 2.4, normal: -1, count: 11, seed: 47 },
+  { x: 4.75, z: -8.2, span: 1.6, normal: -1, count: 11, seed: 47 },
   { x: 5.6, z: 8.3, span: 1.5, normal: -1, count: 8, seed: 59 },
 ]
 
@@ -332,7 +336,7 @@ const PEELED = [
   { p: [-4.19, 1.72, 6.15] as [number, number, number], n: 1 as const, w: 0.4, h: 0.52 },
   { p: [-4.19, 2.02, 3.95] as [number, number, number], n: 1 as const, w: 0.34, h: 0.46 },
   { p: [4.19, 1.58, -3.75] as [number, number, number], n: -1 as const, w: 0.36, h: 0.5 },
-  { p: [4.74, 1.86, -9.9] as [number, number, number], n: -1 as const, w: 0.42, h: 0.44 },
+  { p: [4.74, 1.86, -8.5] as [number, number, number], n: -1 as const, w: 0.42, h: 0.44 },
   { p: [-4.39, 1.44, -1.5] as [number, number, number], n: 1 as const, w: 0.3, h: 0.42 },
 ]
 
@@ -341,36 +345,31 @@ const PEELED = [
 const SCAFFOLD = (() => {
   const poles: Inst[] = []
   const lash: Inst[] = []
-  const f = FACADES[3] // the right-hand godown
+  const f = FACADES[7] // the left-hand godown, under repair
   const yaw = wallYaw(f.side)
-  const uprights = [-2.6, -0.9, 0.8, 2.5]
+  const uprights = [-3.4, -2.3, -1.2, -0.1]
   for (const lx of uprights) {
     poles.push({ p: toWorld(f, lx, 3.3, 0.62), r: [0, 0, 0], s: [1, 6.6, 1], c: '#6e6440' })
     poles.push({ p: toWorld(f, lx, 3.1, 0.16), r: [0.06, 0, 0], s: [1, 6.2, 1], c: '#665d3b' })
   }
   for (const y of [1.9, 3.7, 5.6]) {
-    poles.push({ p: toWorld(f, 0, y, 0.4), r: [Math.PI / 2, yaw, 0], s: [1, 6.6, 1], c: '#736846' })
+    poles.push({ p: toWorld(f, -1.75, y, 0.4), r: [Math.PI / 2, yaw, 0], s: [1, 3.8, 1], c: '#736846' })
     for (const lx of uprights) lash.push({ p: toWorld(f, lx, y, 0.4), r: [0, yaw, 0], s: [1, 1, 1], c: '#4a4128' })
   }
-  for (const [a, b] of [[-2.6, -0.9], [0.8, 2.5]] as const) {
-    poles.push({
-      p: toWorld(f, (a + b) / 2, 3.75, 0.4),
-      r: [Math.PI / 2, yaw, 1.02],
-      s: [1, 4.4, 1],
-      c: '#6b6140',
-    })
+  for (const lx of [-2.85, -0.65]) {
+    poles.push({ p: toWorld(f, lx, 3.75, 0.4), r: [Math.PI / 2, yaw, 1.02], s: [1, 2.9, 1], c: '#6b6140' })
   }
   // A plank walkway at the second lift
-  poles.push({ p: toWorld(f, 0, 3.78, 0.42), r: [Math.PI / 2, yaw, 0], s: [1, 6.4, 1], c: '#5c5335' })
+  poles.push({ p: toWorld(f, -1.75, 3.78, 0.42), r: [Math.PI / 2, yaw, 0], s: [1, 3.6, 1], c: '#5c5335' })
   return { poles, lash }
 })()
 
 const STEPS: Inst[] = (() => {
   const out: Inst[] = []
-  const f = FACADES[7] // left-hand godown: outside stair up to a loft door
+  const f = FACADES[3] // right-hand godown: outside stair up to the loading door
   for (let i = 0; i < 9; i++) {
     out.push({
-      p: toWorld(f, -3.2 + i * 0.34, 0.16 + i * 0.24, 0.55),
+      p: toWorld(f, -3.4 + i * 0.34, 0.16 + i * 0.24, 0.55),
       r: [0, wallYaw(f.side), 0],
       s: [0.36, 0.22, 1.05],
       c: '#3b362c',
@@ -389,19 +388,20 @@ const COLLIDERS: AABB[] = [
   box(10, 17.5, 11, 10),
   box(-3.78, 2.9, 0.95, 1.95),
   box(-3.8, 0.7, 0.9, 0.9),
+  box(-4.2, 0.9, 0.7, 0.7),
   box(-3.8, 5.4, 0.85, 0.85),
-  box(-3.9, -7.3, 0.8, 0.8),
   box(3.62, 9.6, 0.68, 0.68),
   box(3.68, -3.6, 0.9, 0.9),
-  box(4.05, -5.9, 1.35, 2.2),
-  box(4.02, -10.5, 1.45, 2.5),
+  box(4.42, -4.9, 0.68, 0.68),
+  box(4.05, -7.3, 1.35, 2.2),
+  box(-3.85, -7.2, 1.4, 2.5),
   box(1.2, 14.6, 3.4, 0.5),
   box(-2.2, 17.6, 1.6, 2.4),
 ]
 
 /* ================================================================== */
 
-export function AlleyScene({ onSelect, letterDone, meetingDone, stampDone }: Props) {
+export function AlleyScene({ onSelect, letterDone, meetingDone, stampDone, focus = null }: Props) {
   const cobble = useSurface('cobble', 34)
   const stone = useSurface('cobble', 4)
   const plaster = useSurface('plaster', 2)
@@ -464,16 +464,17 @@ export function AlleyScene({ onSelect, letterDone, meetingDone, stampDone }: Pro
         </mesh>
       ))}
 
-      {/* Kerbs and the open gutter that runs with rainwater */}
+      {/* A gali is one surface: a flush stone edging and the open gutter that
+          runs beside it, so barrows and stalls stand level with the lane */}
       {FACADES.map((f, i) => (
-        <group key={`kerb-${i}`}>
-          <mesh position={[f.side * (FACE + f.setback - 0.42), 0.1, f.z]} receiveShadow>
-            <boxGeometry args={[0.46, 0.2, f.depth]} />
-            <meshStandardMaterial map={stone.map} normalMap={stone.normalMap} normalScale={N_MED} color="#443f38" roughness={0.94} />
+        <group key={`edge-${i}`}>
+          <mesh position={[f.side * (FACE + f.setback - 0.42), 0.014, f.z]} receiveShadow>
+            <boxGeometry args={[0.5, 0.028, f.depth]} />
+            <meshStandardMaterial map={stone.map} normalMap={stone.normalMap} normalScale={N_MED} color="#464138" roughness={0.94} />
           </mesh>
-          <mesh position={[f.side * (FACE + f.setback - 0.72), 0.012, f.z]} receiveShadow>
-            <boxGeometry args={[0.28, 0.024, f.depth]} />
-            <meshStandardMaterial color="#1b1f23" roughness={0.22} metalness={0.5} />
+          <mesh position={[f.side * (FACE + f.setback - 0.78), 0.006, f.z]} receiveShadow>
+            <boxGeometry args={[0.3, 0.012, f.depth]} />
+            <meshStandardMaterial color="#1b1f23" roughness={0.2} metalness={0.55} />
           </mesh>
         </group>
       ))}
@@ -498,7 +499,7 @@ export function AlleyScene({ onSelect, letterDone, meetingDone, stampDone }: Pro
       {/* ---- instanced detail ---- */}
       <LitGlass items={WINDOWS.litA} phase={0} />
       <LitGlass items={WINDOWS.litB} phase={2.7} />
-      <FlatInstances items={WINDOWS.dark} geometry="plane" color="#0d0e12" roughness={0.28} metalness={0.15} />
+      <PlaneInstances items={WINDOWS.dark} color="#0d0e12" roughness={0.28} metalness={0.15} />
       <BoxInstances items={WINDOWS.mullions} color="#ffffff" roughness={0.92} />
       <BoxInstances items={WINDOWS.sills} color="#ffffff" roughness={0.95} />
       <ShutterInstances items={WINDOWS.shutters} />
@@ -555,34 +556,34 @@ export function AlleyScene({ onSelect, letterDone, meetingDone, stampDone }: Pro
       <PhotoPlate position={[-4.16, 2.16, 3.35]} rotation={[0, Math.PI / 2, -0.018]} width={0.6} height={0.76} src="/assets/images/aruna-asaf-ali-1940s.jpg" />
 
       {/* ---- lighting: pools in the dark, nothing general ---- */}
-      <StreetLamp position={[3.62, 3.5, -2.4]} side={1} shadows />
+      <StreetLamp position={[3.72, 3.5, -2.4]} side={1} shadows />
       <StreetLamp position={[-4.02, 3.35, 8.4]} side={-1} />
       <StreetLamp position={[-4.12, 3.3, -6.8]} side={-1} />
       <StreetLamp position={[4.28, 3.4, 11.6]} side={1} />
 
       {/* ---- street life ---- */}
       <ChaiStall position={[-3.78, 0, 2.9]} />
-      <Thela position={[4.05, 0, -5.9]} rotation={0.1} />
+      <Thela position={[4.05, 0, -7.3]} rotation={0.1} />
       <HandPump position={[-3.8, 0, 0.7]} />
-      <Charpai position={[-4.06, 0, -4.6]} side={-1} />
+      <Charpai position={[-4.06, 0, -4.0]} side={-1} />
       <Charpai position={[-4.22, 0, 9.4]} side={-1} />
-      <Shrine position={[4.72, 0, -7.9]} side={1} />
-      <CycleRickshaw position={[4.02, 0, -10.5]} rotation={-0.12} />
+      <Shrine position={[4.72, 0, -6.0]} side={1} />
+      <CycleRickshaw position={[-3.85, 0, -7.2]} rotation={-0.08} />
       <Postbox position={[3.62, 0, 9.6]} />
       <Bicycle position={[3.85, 0, 3.6]} />
 
       <Crate position={[-3.8, 0.32, 5.4]} rotation={0.24} />
       <Crate position={[-3.86, 0.93, 5.5]} rotation={-0.4} scale={0.7} />
       <Crate position={[3.68, 0.32, -3.6]} rotation={0.5} />
-      <Barrel position={[-3.9, 0, -7.3]} />
-      <Barrel position={[4.35, 0, -11.9]} scale={0.86} />
+      <Barrel position={[4.42, 0, -4.9]} />
+      <Barrel position={[-4.2, 0, 0.9]} scale={0.86} />
       <Sack position={[-3.78, 0.26, 6.95]} rotation={0.3} />
       <Sack position={[-3.95, 0.23, 7.4]} rotation={-0.5} scale={0.86} />
       <Sack position={[3.85, 0.25, 12.1]} rotation={0.8} />
       <Vessels position={[-3.75, 0, 1.45]} />
-      <RopeCoil position={[4.5, 0.07, -8.9]} />
+      <RopeCoil position={[-4.15, 0.07, -3.2]} />
       <BananaBundle position={[-4.02, 0.46, 6.6]} />
-      <PotStack position={[4.5, 0, -12.45]} />
+      <PotStack position={[-4.3, 0, -12.6]} />
 
       <HangingLantern position={[-4.02, 2.83, 6.2]} withLight />
       <HangingLantern position={[4.55, 3.2, 5.6]} withLight />
@@ -655,6 +656,7 @@ export function AlleyScene({ onSelect, letterDone, meetingDone, stampDone }: Pro
         hint="Read it"
         done={letterDone}
         pickup
+        focus={focus === 'letter'}
         onSelect={() => onSelect('letter')}
       />
       <Hotspot
@@ -662,6 +664,7 @@ export function AlleyScene({ onSelect, letterDone, meetingDone, stampDone }: Pro
         label="The lantern door"
         hint="Knock"
         done={meetingDone}
+        focus={focus === 'meeting'}
         onSelect={() => onSelect('meeting')}
       />
       <Hotspot
@@ -670,6 +673,7 @@ export function AlleyScene({ onSelect, letterDone, meetingDone, stampDone }: Pro
         hint="Look closer"
         done={stampDone}
         pickup
+        focus={focus === 'stamp'}
         onSelect={() => onSelect('stamp')}
       />
     </group>
@@ -697,15 +701,13 @@ function LitGlass({ items, phase }: { items: Inst[]; phase: number }) {
   )
 }
 
-function FlatInstances({
+function PlaneInstances({
   items,
-  geometry,
   color,
   roughness,
   metalness = 0,
 }: {
   items: Inst[]
-  geometry: 'plane'
   color: string
   roughness: number
   metalness?: number
@@ -713,7 +715,7 @@ function FlatInstances({
   if (!items.length) return null
   return (
     <Instances limit={items.length} range={items.length}>
-      {geometry === 'plane' ? <planeGeometry args={[1, 1]} /> : null}
+      <planeGeometry args={[1, 1]} />
       <meshStandardMaterial color={color} roughness={roughness} metalness={metalness} />
       {items.map((w, i) => (
         <Instance key={i} position={w.p} rotation={w.r} scale={w.s} color={w.c} />
@@ -1968,7 +1970,7 @@ function Rubble() {
       const side = r() < 0.5 ? -1 : 1
       const s = 0.05 + r() * 0.09
       return {
-        p: [side * (2.6 + r() * 1.3), s * 0.4, -13 + r() * 27] as [number, number, number],
+        p: [side * (2.85 + r() * 0.9), s * 0.4, -13 + r() * 27] as [number, number, number],
         rot: [r() * 3, r() * 3, r() * 3] as [number, number, number],
         s: [s, s * 0.6, s * (0.7 + r() * 0.6)] as [number, number, number],
         c: r() < 0.35 ? '#3a2c22' : '#3f3c36',

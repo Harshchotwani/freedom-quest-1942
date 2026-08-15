@@ -1,26 +1,39 @@
+import { TITLE } from '../game/data'
 import { useGame } from '../game/GameContext'
 import { PLATES } from '../media'
+import { beginScore } from './AudioLayer'
 import { ArchivePhoto } from './ArchivePhoto'
 import { NewsPhoto } from './NewsPhoto'
 
 export function Landing() {
   const { state, dispatch } = useGame()
 
+  function enter() {
+    beginScore()
+    dispatch({ type: 'GOTO', screen: 'intro' })
+  }
+
+  function demo() {
+    beginScore()
+    dispatch({ type: 'START_DEMO' })
+  }
+
   return (
     <main className="paper-bg min-h-dvh">
       <div className="relative z-10 mx-auto max-w-6xl px-4 py-7 sm:px-10 sm:py-10">
-        {/* ---- nameplate ---- */}
         <div className="rule-thin" />
         <div className="flex items-end justify-between gap-3 pt-2 pb-1">
           <p className="mono text-[9px] uppercase tracking-[0.24em] text-[color:var(--ink-faint)] leading-tight">
-            Vol. I<br />No. 1942
+            Vol. I<br />
+            No. 1942
           </p>
           <p className="eyebrow text-center">An Independence Day build · Playable history</p>
           <p className="mono text-[9px] uppercase tracking-[0.24em] text-[color:var(--ink-faint)] text-right leading-tight">
-            Price<br />One Anna
+            Price<br />
+            One Anna
           </p>
         </div>
-        <h1 className="masthead text-center">Freedom Quest</h1>
+        <h1 className="masthead text-center">{TITLE}</h1>
         <div className="rule-thick mt-3" />
         <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 py-1.5 mono text-[10px] uppercase tracking-[0.24em] text-[color:var(--ink-soft)]">
           <span>Bombay · August 1942</span>
@@ -31,7 +44,6 @@ export function Landing() {
         </div>
         <div className="rule-thin" />
 
-        {/* ---- lead ---- */}
         <div className="mt-6 grid gap-8 lg:grid-cols-[1.35fr_1fr] items-start">
           <div>
             <h2 className="headline text-center text-[clamp(2.2rem,7vw,4.4rem)]">Quit India</h2>
@@ -64,7 +76,7 @@ export function Landing() {
             <div className="news-columns mt-4">
               <p>
                 <strong className="headline text-[15px] block mb-1">Walk it, don’t scroll it</strong>
-                Three rooms are built in real 3D — a rain-soaked lane, a cellar press, a records vault. Drag to look,
+                Three rooms are built in real 3D — a rain-soaked lane, a cellar press, a records vault. Click to look,
                 walk with W A S D, hold Shift to hurry, and press E at anything that glows.
               </p>
               <p>
@@ -80,24 +92,28 @@ export function Landing() {
             </div>
           </div>
 
-          {/* ---- side rail ---- */}
-          <aside className="sheet p-5 sm:p-6">
-            <p className="eyebrow">Enter the lane</p>
-            <div className="rule-thin mt-2 mb-4" />
+          <aside className="sheet p-5 sm:p-6 dock-cta">
+            <p className="eyebrow">File 1942</p>
+            <h2 className="display text-3xl mt-1 leading-none">Enter the lane</h2>
+            <div className="rule-thin mt-3 mb-4" />
             <div className="flex flex-col gap-3">
-              <button type="button" className="ink-btn solid" onClick={() => dispatch({ type: 'GOTO', screen: 'intro' })}>
-                Enter 1942
+              <button type="button" className="ink-btn solid" onClick={enter}>
+                Enter
               </button>
-              <button type="button" className="ink-btn" onClick={() => dispatch({ type: 'START_DEMO' })}>
-                Guided demo · 3 min
+              <button type="button" className="ink-btn" onClick={demo}>
+                Demo · 3 min
               </button>
             </div>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button type="button" className="quiet-btn" onClick={() => dispatch({ type: 'TOGGLE_PRESENTATION' })}>
-                {state.presentation ? 'Presentation on' : 'Presentation mode'}
-              </button>
+
+            <div className="settings-row">
               <button type="button" className="quiet-btn" onClick={() => dispatch({ type: 'TOGGLE_SOUND' })}>
                 Sound {state.sound ? 'on' : 'off'}
+              </button>
+              <button type="button" className="quiet-btn" onClick={() => dispatch({ type: 'TOGGLE_GUIDE' })}>
+                Guide {state.guide ? 'on' : 'off'}
+              </button>
+              <button type="button" className="quiet-btn" onClick={() => dispatch({ type: 'TOGGLE_PRESENTATION' })}>
+                {state.presentation ? 'Presenting' : 'Present'}
               </button>
             </div>
 

@@ -50,7 +50,7 @@ export function GameHUD() {
         <header className="hud">
           <div className="hud-card">
             <p className="hud-name">{state.playerName}</p>
-            <p className="hud-sub">Explorer · Bombay</p>
+            <p className="hud-sub">PROJECT 1942 · Explorer · Bombay</p>
           </div>
 
           {task && (

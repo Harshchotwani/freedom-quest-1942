@@ -1,6 +1,6 @@
-# Freedom Quest: 1942
+# PROJECT 1942
 
-A first-person, choice-driven walk through a fictional Bombay lane in August 1942. Playable history for an Independence Day build.
+PROJECT 1942 is a first-person, choice-driven walk through a fictional Bombay lane in August 1942. Playable history for an Independence Day build. Repo name is unchanged.
 
 ## Submission links
 

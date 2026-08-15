@@ -61,7 +61,7 @@ export function FreedomScreen() {
 
       ctx.fillStyle = '#241d15'
       ctx.font = '20px "IBM Plex Mono", monospace'
-      ctx.fillText('FREEDOM QUEST 1942   ·   INDIA 1947 → 2026', 80, H - 120)
+      ctx.fillText('PROJECT 1942   ·   INDIA 1947 → 2026', 80, H - 120)
 
       const a = document.createElement('a')
       a.download = `my-freedom-${state.playerName.toLowerCase().replace(/\s+/g, '-')}.png`
