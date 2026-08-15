@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react'
+import { assetUrl } from '../assetUrl'
 import { useGame } from '../game/GameContext'
 
-const TRACK = '/assets/audio/bgm.mp3'
-const BASE_VOLUME = 0.22
-const DUCKED_VOLUME = 0.08
+const TRACK = assetUrl('assets/audio/bgm.mp3')
+const BASE_VOLUME = 0.17
+const DUCKED_VOLUME = 0.06
 
 let node: HTMLAudioElement | null = null
 let armed = false
@@ -23,11 +24,6 @@ export function AudioLayer() {
   const fade = useRef<number | null>(null)
 
   useEffect(() => {
-    const audio = node ?? new Audio(TRACK)
-    audio.loop = true
-    audio.preload = 'auto'
-    if (!node) audio.volume = 0
-    node = audio
     return () => {
       if (fade.current) window.clearInterval(fade.current)
     }

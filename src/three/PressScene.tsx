@@ -52,20 +52,16 @@ function rnd(i: number, k = 0) {
 /* ------------------------------------------------------------------ shell */
 
 /**
- * Walls are broken into near-square panels so the brick courses stay square,
- * and every other panel takes an offset copy of the map to hide the repeat.
+ * One plane per wall. The u repeat is set from the wall's own length so the
+ * brick courses stay square, and the two ends take an offset copy of the map
+ * so the pattern does not read as the same wall four times.
  */
-const WALL_PANELS: { p: [number, number, number]; r: [number, number, number]; v: number }[] = [
-  ...[-6.15, -2.05, 2.05, 6.15].flatMap((x, i) => [
-    { p: [x, CEIL / 2, -D] as [number, number, number], r: [0, 0, 0] as [number, number, number], v: i % 2 },
-    { p: [x, CEIL / 2, D] as [number, number, number], r: [0, Math.PI, 0] as [number, number, number], v: (i + 1) % 2 },
-  ]),
-  ...[-4.1, 0, 4.1].flatMap((z, i) => [
-    { p: [-W, CEIL / 2, z] as [number, number, number], r: [0, Math.PI / 2, 0] as [number, number, number], v: (i + 1) % 2 },
-    { p: [W, CEIL / 2, z] as [number, number, number], r: [0, -Math.PI / 2, 0] as [number, number, number], v: i % 2 },
-  ]),
+const WALLS: { p: [number, number, number]; r: [number, number, number]; s: [number, number]; v: number }[] = [
+  { p: [0, CEIL / 2, -D], r: [0, 0, 0], s: [W * 2, CEIL], v: 0 },
+  { p: [0, CEIL / 2, D], r: [0, Math.PI, 0], s: [W * 2, CEIL], v: 0 },
+  { p: [-W, CEIL / 2, 0], r: [0, Math.PI / 2, 0], s: [D * 2, CEIL], v: 1 },
+  { p: [W, CEIL / 2, 0], r: [0, -Math.PI / 2, 0], s: [D * 2, CEIL], v: 1 },
 ]
-const PANEL_W = 4.1
 
 const CEILING_SLABS: Place[] = [
   { p: [(-W + HOLE.x0) / 2, CEIL + 0.11, 0], s: [HOLE.x0 + W, 0.22, D * 2] },
@@ -123,8 +119,8 @@ const CRATE_LIDS: Place[] = [
 const REAM_BASES: [number, number][] = [
   [5.5, -5.4],
   [4.85, -5.5],
-  [-7.65, -3.2],
-  [-3.1, 5.5],
+  [-7.6, -3.2],
+  [-3.6, 5.5],
 ]
 const REAMS: Place[] = Array.from({ length: 24 }, (_, i) => {
   const b = REAM_BASES[Math.floor(i / 6)]
@@ -136,9 +132,9 @@ const REAMS: Place[] = Array.from({ length: 24 }, (_, i) => {
 })
 
 const SACKS: Place[] = [
-  { p: [-6.2, 0.32, 5.4], r: [0, 0.4, 0.06], s: [1, 0.8, 1] },
-  { p: [-5.72, 0.3, 5.68], r: [0, -0.6, 0.03], s: [0.92, 0.76, 0.92] },
-  { p: [-6.44, 0.84, 5.5], r: [0.1, 0.2, 0], s: [0.8, 0.6, 0.8] },
+  { p: [-6.5, 0.32, 5.4], r: [0, 0.4, 0.06], s: [1, 0.8, 1] },
+  { p: [-6.02, 0.3, 5.6], r: [0, -0.6, 0.03], s: [0.92, 0.76, 0.92] },
+  { p: [-6.7, 0.84, 5.5], r: [0.1, 0.2, 0], s: [0.8, 0.6, 0.8] },
   { p: [7.5, 0.32, -4.4], r: [0, 0.9, 0.05], s: [1, 0.8, 1] },
 ]
 
@@ -189,14 +185,15 @@ const DRAWER_LABELS: Place[] = DRAWER_FRONTS.map((d) => ({ p: [d.p[0], d.p[1] + 
 
 /* ------------------------------------------------------------------ walls */
 
-const PROOFS: Place[] = Array.from({ length: 30 }, (_, i) => ({
+/** Two courses of proofs pinned up to dry, clear of the clock above them. */
+const PROOFS: Place[] = Array.from({ length: 28 }, (_, i) => ({
   p: [
-    -4.2 + (i % 10) * 0.86 + (rnd(i) - 0.5) * 0.1,
-    1.92 + Math.floor(i / 10) * 0.55 + (rnd(i, 2) - 0.5) * 0.07,
+    -4.2 + (i % 14) * 0.61 + (rnd(i) - 0.5) * 0.08,
+    1.73 + Math.floor(i / 14) * 0.55 + (rnd(i, 2) - 0.5) * 0.06,
     -D + 0.05,
   ],
   r: [0, 0, (rnd(i, 3) - 0.5) * 0.15],
-  s: [0.5 + rnd(i, 4) * 0.18, 0.44 + rnd(i, 5) * 0.14, 1],
+  s: [0.44 + rnd(i, 4) * 0.15, 0.42 + rnd(i, 5) * 0.13, 1],
 }))
 const PROOF_PINS: Place[] = PROOFS.map((sheet) => ({
   p: [sheet.p[0], sheet.p[1] + (Array.isArray(sheet.s) ? sheet.s[1] : 1) / 2 - 0.025, -D + 0.07],
@@ -288,14 +285,16 @@ const FRESH: Place[] = Array.from({ length: 16 }, (_, i) => ({
 /* -------------------------------------------------------------- colliders */
 
 const COLLIDERS: AABB[] = [
+  /* shell */
   box(0, -D - 0.5, W * 2 + 2, 1),
   box(0, D + 0.5, W * 2 + 2, 1),
   box(-W - 0.5, 0, 1, D * 2 + 2),
   box(W + 0.5, 0, 1, D * 2 + 2),
   ...COLUMN_X.flatMap((x) => COLUMN_Z.map((z) => box(x, z, 0.46, 0.46))),
+  /* machinery and benches */
   box(-1.4, -0.8, 3.4, 2.6),
   box(-4.2, -3.2, 2.6, 1.7),
-  box(-0.2, -5.6, 3.1, 1.2),
+  box(-0.2, -5.35, 3.1, 1.5),
   box(3.0, -4.9, 1.7, 1.4),
   box(-6.9, -1.0, 2.0, 2.0),
   box(-7.2, 4.4, 1.3, 1.3),
@@ -303,12 +302,19 @@ const COLLIDERS: AABB[] = [
   box(3.4, 1.4, 2.3, 1.5),
   box(7.8, -1.5, 0.7, 3.6),
   box(STAIR_X, 3.7, 1.9, 4.8),
+  /* stores */
   box(-7.4, -5.35, 2.1, 1.5),
   box(7.2, 5.3, 2.2, 1.4),
-  box(-6.1, 5.5, 1.7, 1.2),
+  box(-6.4, 5.5, 1.5, 1.2),
   box(5.2, -5.45, 1.6, 0.9),
   box(-7.72, -4.5, 0.8, 0.8),
   box(-7.75, 2.9, 0.8, 0.8),
+  box(7.5, -4.4, 0.8, 0.8),
+  box(-7.6, -3.2, 0.65, 0.5),
+  box(-3.6, 5.5, 0.65, 0.5),
+  box(-2.6, 5.55, 0.8, 0.8),
+  box(1.4, -5.55, 0.8, 0.8),
+  box(5.05, 5.75, 1.25, 0.6),
 ]
 
 export function PressScene({ onSelect, solved, focus = null }: Props) {
@@ -356,12 +362,26 @@ export function PressScene({ onSelect, solved, focus = null }: Props) {
 
       <DustMotes count={200} radius={7} color="#d8bd8a" />
 
-      <Hotspot position={[-1.15, 1.5, -0.35]} label="The press" focus={focus === 'press'} onSelect={() => onSelect('press')} />
-      <Hotspot position={[2.35, 0.5, -1.55]} label="Fresh sheets" done={solved} pickup focus={focus === 'stack' || focus === 'press'} onSelect={() => onSelect('stack')} />
+      <Hotspot
+        position={[-1.15, 1.5, -0.35]}
+        label="The press"
+        hint="Set the forme"
+        focus={focus === 'press'}
+        onSelect={() => onSelect('press')}
+      />
+      <Hotspot
+        position={[2.35, 0.5, -1.55]}
+        label="Fresh sheets"
+        hint="Take"
+        done={solved}
+        pickup
+        focus={focus === 'stack' || focus === 'press'}
+        onSelect={() => onSelect('stack')}
+      />
 
       {/* Once the pamphlet is set, a finished bundle appears on the imposing stone */}
       {solved && (
-        <group position={[-3.95, 0.95, -3.35]} rotation={[0, 0.25, 0]}>
+        <group position={[-3.77, 0.93, -3.72]} rotation={[0, 0.25, 0]}>
           <Cluster items={FRESH} cast>
             <boxGeometry args={[0.42, 0.013, 0.3]} />
             <NewsprintMaterial color="#b9ae91" />
@@ -428,33 +448,40 @@ function Cluster({
  * clamped to a trace and restored on the way out, so the only things lighting
  * the room are the bulb, the fire, the lantern and the open trapdoor.
  */
+type Capped = { light: THREE.Light; cap: number; prior: number }
+
 function useOnlyMotivatedLight(ambient: number, hemisphere: number, environment: number) {
   const scene = useThree((s) => s.scene)
+  const capped = useRef<Capped[]>([])
+
   useEffect(() => {
-    const undo: (() => void)[] = []
-    const priorEnv = scene.environmentIntensity
-    scene.environmentIntensity = Math.min(priorEnv, environment)
-    undo.push(() => {
-      scene.environmentIntensity = priorEnv
-    })
+    const found: Capped[] = []
     scene.traverse((o) => {
       const light = o as THREE.Light & { isAmbientLight?: boolean; isHemisphereLight?: boolean }
       const cap = light.isAmbientLight ? ambient : light.isHemisphereLight ? hemisphere : null
-      if (cap === null) return
-      const prior = light.intensity
-      light.intensity = Math.min(prior, cap)
-      undo.push(() => {
-        light.intensity = prior
-      })
+      if (cap !== null) found.push({ light, cap, prior: light.intensity })
     })
-    return () => undo.forEach((fn) => fn())
-  }, [scene, ambient, hemisphere, environment])
+    const priorEnv = scene.environmentIntensity
+    capped.current = found
+    return () => {
+      for (const e of found) e.light.intensity = e.prior
+      scene.environmentIntensity = priorEnv
+      capped.current = []
+    }
+  }, [scene, ambient, hemisphere])
+
+  // The app re-renders the world after first paint, which can push the room's
+  // default fill straight back onto these lights, so hold the cap every frame.
+  useFrame(() => {
+    for (const e of capped.current) if (e.light.intensity > e.cap) e.light.intensity = e.cap
+    if (scene.environmentIntensity > environment) scene.environmentIntensity = environment
+  })
 }
 
 /**
- * useSurface tiles square, which smears brick and stone over a long wall. This
- * clones the cached maps so a surface can carry its own u/v density and shift
- * the pattern along, at no extra texture memory: clones share one image source.
+ * useSurface hands back shared, cached maps tiled square, which smears brick
+ * and stone over a long wall. Cloning lets a surface carry its own u/v density
+ * and shift the pattern along without mutating the copy every other room uses.
  */
 function useTiled(id: SurfaceId, rx: number, ry: number, offset = 0) {
   const base = useSurface(id, 1)
@@ -546,8 +573,8 @@ function ClothMaterial({ color = '#7c7157', double = false }: { color?: string; 
 /** Floor, brick shell, joisted ceiling on cast-iron columns, stair shaft. */
 function Shell() {
   const cobble = useTiled('cobble', 15, 11)
-  const brickA = useTiled('brick', 2.5, 3)
-  const brickB = useTiled('brick', 2.5, 3, 0.41)
+  const brickA = useTiled('brick', 14, 3)
+  const brickB = useTiled('brick', 10.5, 3, 0.41)
   const stone = useSurface('plaster', 2)
   const bricks = [brickA, brickB]
 
@@ -570,9 +597,9 @@ function Shell() {
         <meshStandardMaterial color="#100d0a" roughness={0.32} metalness={0.05} transparent opacity={0.72} />
       </mesh>
 
-      {WALL_PANELS.map((w, i) => (
+      {WALLS.map((w, i) => (
         <mesh key={i} position={w.p} rotation={w.r} receiveShadow>
-          <planeGeometry args={[PANEL_W, CEIL]} />
+          <planeGeometry args={w.s} />
           <meshStandardMaterial
             map={bricks[w.v].map}
             normalMap={bricks[w.v].normalMap}
@@ -822,12 +849,12 @@ function ComposingBench() {
         </Cluster>
       </group>
 
-      {/* Chase sides, composing stick, mallet */}
-      <Cluster items={[{ p: [-0.5, 0.94, -0.3] }, { p: [-0.5, 0.94, 0.3] }]} cast>
-        <boxGeometry args={[0.96, 0.04, 0.035]} />
+      {/* Chase sides, composing stick, mallet — the lantern owns the left end */}
+      <Cluster items={[{ p: [-0.42, 0.94, -0.3] }, { p: [-0.42, 0.94, 0.3] }]} cast>
+        <boxGeometry args={[0.72, 0.04, 0.035]} />
         <IronMaterial color="#8a8175" roughness={0.55} />
       </Cluster>
-      <mesh position={[-0.78, 0.97, 0.16]} rotation={[0, 0.3, 0]} castShadow>
+      <mesh position={[-0.3, 0.97, 0.43]} rotation={[0, 0.3, 0]} castShadow>
         <boxGeometry args={[0.36, 0.05, 0.1]} />
         <IronMaterial color="#9c9284" roughness={0.45} />
       </mesh>
@@ -835,7 +862,7 @@ function ComposingBench() {
         <cylinderGeometry args={[0.05, 0.05, 0.17, 10]} />
         <WoodMaterial color="#a58a5c" />
       </mesh>
-      <Etching text="1942" position={[-0.6, 0.79, 0.56]} size={0.05} />
+      <Etching text="1942" position={[-0.6, 0.86, 0.5528]} size={0.05} />
     </group>
   )
 }
@@ -843,7 +870,7 @@ function ComposingBench() {
 /** Bank of type cases against the far wall, three drawers hauled open. */
 function TypeCases() {
   return (
-    <group position={[-0.2, 0, -5.6]}>
+    <group position={[-0.2, 0, -5.48]}>
       <mesh position={[0, 0.6, 0]} castShadow receiveShadow>
         <boxGeometry args={[2.8, 1.2, 0.92]} />
         <WoodMaterial color="#8b7550" />
@@ -1212,7 +1239,7 @@ function HurricaneLantern() {
   })
 
   return (
-    <group position={[-5.11, 0.93, -2.92]} rotation={[0, 0.25, 0]}>
+    <group position={[-5.12, 0.97, -2.97]} rotation={[0, 0.25, 0]}>
       <mesh castShadow>
         <cylinderGeometry args={[0.085, 0.11, 0.08, 14]} />
         <IronMaterial color="#6f6960" roughness={0.85} />
@@ -1251,7 +1278,8 @@ function HurricaneLantern() {
         <IronMaterial color="#6f6960" roughness={0.8} />
       </mesh>
       <pointLight ref={glow} position={[0, 0.17, 0]} color="#ff9a45" intensity={3.4} distance={5} decay={2} />
-      <LightShaft position={[0, -0.55, 0]} radius={0.5} height={1.1} color="#ff9a45" opacity={0.04} />
+      {/* Heat haze off the chimney rather than a pool: the lamp stands on wood */}
+      <LightShaft position={[0, 0.63, 0]} radius={0.19} height={0.5} color="#ff9a45" opacity={0.05} />
     </group>
   )
 }
@@ -1465,7 +1493,7 @@ function BottleShelf() {
         <planeGeometry args={[0.07, 0.09]} />
         <NewsprintMaterial color="#bcb195" double />
       </Cluster>
-      <Cluster items={[{ p: [7.9, 2.37, 0.4] }, { p: [7.9, 2.37, 0.68], r: [0, 0.5, 0] }]} cast>
+      <Cluster items={[{ p: [7.9, 2.37, -0.6] }, { p: [7.9, 2.37, -0.31], r: [0, 0.5, 0] }]} cast>
         <cylinderGeometry args={[0.08, 0.08, 0.17, 10]} />
         <IronMaterial color="#787168" roughness={0.85} />
       </Cluster>
@@ -1532,10 +1560,11 @@ function WallGear() {
         <ClothMaterial color="#5f5646" double />
       </Cluster>
 
+      {/* Brooms stood in the clear stretch of wall between slate and aprons */}
       <Cluster
         items={[
-          { p: [-7.95, 0.78, -5.7], r: [0.1, 0, 0.16] },
-          { p: [-7.72, 0.78, -5.76], r: [0.08, 0, -0.11] },
+          { p: [-8.02, 0.78, -1.95], r: [0.1, 0, 0.16] },
+          { p: [-7.86, 0.78, -1.78], r: [0.08, 0, -0.11] },
         ]}
         cast
       >
@@ -1544,12 +1573,12 @@ function WallGear() {
       </Cluster>
       <Cluster
         items={[
-          { p: [-8.03, 0.11, -5.78], r: [0.1, 0, 0.16] },
-          { p: [-7.78, 0.11, -5.83], r: [0.08, 0, -0.11] },
+          { p: [-7.88, 0.11, -2.02], r: [0.1, 0, 0.16] },
+          { p: [-7.84, 0.11, -1.85], r: [0.08, 0, -0.11] },
         ]}
         cast
       >
-        <boxGeometry args={[0.24, 0.22, 0.1]} />
+        <boxGeometry args={[0.18, 0.22, 0.1]} />
         <ClothMaterial color="#8a7a4e" />
       </Cluster>
 
@@ -1604,7 +1633,7 @@ function WallGear() {
         <coneGeometry args={[0.02, 0.22, 7]} />
         <IronMaterial color="#8a8175" roughness={0.6} />
       </Cluster>
-      <Cluster items={[{ p: [5.4, 0.16, 5.8] }, { p: [4.75, 0.16, 5.65], r: [0, 0.5, 0] }]} cast receive>
+      <Cluster items={[{ p: [5.4, 0.16, 5.8] }, { p: [4.7, 0.16, 5.7], r: [0, 0.5, 0] }]} cast receive>
         <cylinderGeometry args={[0.19, 0.15, 0.33, 12]} />
         <IronMaterial color="#8a8278" roughness={0.7} />
       </Cluster>
@@ -1660,7 +1689,7 @@ function WallClock() {
     if (hand.current) hand.current.rotation.z = -state.clock.elapsedTime * 0.09
   })
   return (
-    <group position={[-0.2, 3.02, -D + 0.14]}>
+    <group position={[-0.2, 3.02, -D + 0.06]}>
       <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
         <cylinderGeometry args={[0.23, 0.23, 0.08, 20]} />
         <WoodMaterial color="#6f5c3b" />

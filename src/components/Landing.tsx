@@ -133,8 +133,9 @@ export function Landing() {
               />
             </div>
             <p className="mono text-[9px] uppercase tracking-[0.16em] text-[color:var(--ink-faint)] mt-4 leading-relaxed">
-              Photographs are public-domain archive material; sources and licences are listed in the repository under
-              public/assets/CREDITS.md. The story, the lane and every character in it are fiction.
+              Photographs are public-domain archive material. Paper and newsprint scans by D Sharon Pruitt, Pink Sherbet
+              Photography, used under CC BY 2.0. Full sources and licences: public/assets/CREDITS.md. The story, the lane
+              and every character in it are fiction.
             </p>
           </aside>
         </div>

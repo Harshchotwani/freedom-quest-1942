@@ -53,7 +53,9 @@ const SETUP: Record<RoomId, { spawn: [number, number, number]; yaw: number; boun
   press: {
     spawn: [2.2, 1.6, 4.4],
     yaw: 0.3,
-    bounds: { minX: -7.5, maxX: 7.5, minZ: -5.2, maxZ: 5.4 },
+    // The room's own colliders stop the player at the walls; these bounds only
+    // need to cover the cellar's full footprint.
+    bounds: { minX: -7.9, maxX: 7.9, minZ: -5.85, maxZ: 5.85 },
     demoPath: [
       { pos: [1.8, 1.6, 3.6], look: [-1.4, 1.3, -0.4], hold: 4.5 },
       { pos: [0.4, 1.55, 1.4], look: [2.7, 0.8, -1.2], hold: 4 },
@@ -63,11 +65,14 @@ const SETUP: Record<RoomId, { spawn: [number, number, number]; yaw: number; boun
   vault: {
     spawn: [0, 1.6, 5],
     yaw: 0,
-    bounds: { minX: -5.5, maxX: 5.5, minZ: -5.5, maxZ: 6.5 },
+    // The hall runs from z 6.4 to −11.4; the far end used to be fenced off.
+    bounds: { minX: -5.3, maxX: 5.3, minZ: -10.8, maxZ: 6.1 },
     demoPath: [
       { pos: [0, 1.6, 3.6], look: [0, 1.8, -6], hold: 4.5 },
       { pos: [-1.4, 1.58, 1.4], look: [-5, 2.2, 0.6], hold: 4 },
       { pos: [0.9, 1.6, 1.2], look: [1.0, 1.1, -1], hold: 4 },
+      { pos: [0.2, 1.6, -4.4], look: [-4.6, 2.1, -6.4], hold: 4 },
+      { pos: [-0.6, 1.6, -8.2], look: [0, 2.6, -12], hold: 4 },
     ],
   },
 }
@@ -143,8 +148,10 @@ export function World({ room, demo, locked = false, focus = null, onHotspot, fla
               focus={focus}
             />
           )}
-          {room === 'press' && <PressScene onSelect={onHotspot} solved={flags.solved} />}
-          {room === 'vault' && <VaultScene onSelect={onHotspot} unlocked={flags.unlocked} opened={flags.opened} />}
+          {room === 'press' && <PressScene onSelect={onHotspot} solved={flags.solved} focus={focus} />}
+          {room === 'vault' && (
+            <VaultScene onSelect={onHotspot} unlocked={flags.unlocked} opened={flags.opened} focus={focus} />
+          )}
 
           <Player
             spawn={setup.spawn}

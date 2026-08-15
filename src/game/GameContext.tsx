@@ -170,8 +170,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initial)
 
   useEffect(() => {
+    if (state.screen === 'landing') return
     primeSfx()
-  }, [])
+  }, [state.screen])
 
   useEffect(() => {
     setSfxEnabled(state.sound)

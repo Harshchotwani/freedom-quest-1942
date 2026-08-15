@@ -1,3 +1,5 @@
+import { assetUrl } from '../assetUrl'
+
 /**
  * One-shot sound effects. Files live in public/assets/audio. Every call is
  * cheap: a pooled element is cloned so overlapping hits do not cut each other.
@@ -5,8 +7,8 @@
 type SfxId = 'impact' | 'counter'
 
 const SOURCES: Record<SfxId, { src: string; volume: number }> = {
-  impact: { src: '/assets/audio/impact.mp3', volume: 0.42 },
-  counter: { src: '/assets/audio/counter.mp3', volume: 0.34 },
+  impact: { src: assetUrl('assets/audio/impact.mp3'), volume: 0.42 },
+  counter: { src: assetUrl('assets/audio/counter.mp3'), volume: 0.34 },
 }
 
 const pool = new Map<SfxId, HTMLAudioElement>()

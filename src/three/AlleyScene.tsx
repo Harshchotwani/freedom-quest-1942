@@ -3,6 +3,7 @@ import { Instance, Instances, MeshReflectorMaterial, SpotLight } from '@react-th
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { Hotspot } from './Hotspot'
+import { PLATES } from '../media'
 import { Bunting, DustMotes, PhotoPlate, Rain, Sway, TRICOLOR, useSurface } from './props'
 import { box, setColliders, type AABB } from './collision'
 
@@ -548,12 +549,12 @@ export function AlleyScene({ onSelect, letterDone, meetingDone, stampDone, focus
       </group>
 
       {/* ---- archive photographs, all of them under shelter ---- */}
-      <PhotoPlate position={[5.6, 1.94, 4.88]} rotation={[0, -Math.PI / 2, 0.014]} width={0.96} height={0.7} src="/assets/images/gandhi-gowalia-tank-1942.jpg" />
-      <PhotoPlate position={[5.6, 1.88, 6.62]} rotation={[0, -Math.PI / 2, -0.02]} width={0.86} height={0.64} src="/assets/images/nehru-gandhi-aicc-bombay-1942.jpg" />
-      <PhotoPlate position={[5.6, 1.62, 8.37]} rotation={[0, -Math.PI / 2, 0.03]} width={0.74} height={0.56} src="/assets/images/gowalia-tank-teargas-1942.jpg" />
-      <PhotoPlate position={[4.16, 1.74, -1.2]} rotation={[0, -Math.PI / 2, -0.016]} width={0.8} height={0.6} src="/assets/images/quit-india-discussion-nehru-1942.jpg" />
-      <PhotoPlate position={[-4.16, 1.66, 5.9]} rotation={[0, Math.PI / 2, 0.02]} width={0.72} height={0.54} src="/assets/images/gandhi-spinning-1942.jpg" />
-      <PhotoPlate position={[-4.16, 2.16, 3.35]} rotation={[0, Math.PI / 2, -0.018]} width={0.6} height={0.76} src="/assets/images/aruna-asaf-ali-1940s.jpg" />
+      <PhotoPlate position={[5.6, 1.94, 4.88]} rotation={[0, -Math.PI / 2, 0.014]} width={0.96} height={0.7} src={PLATES.gowalia.src} />
+      <PhotoPlate position={[5.6, 1.88, 6.62]} rotation={[0, -Math.PI / 2, -0.02]} width={0.86} height={0.64} src={PLATES.aicc.src} />
+      <PhotoPlate position={[5.6, 1.62, 8.37]} rotation={[0, -Math.PI / 2, 0.03]} width={0.74} height={0.56} src={PLATES.teargas.src} />
+      <PhotoPlate position={[4.16, 1.74, -1.2]} rotation={[0, -Math.PI / 2, -0.016]} width={0.8} height={0.6} src={PLATES.discussion.src} />
+      <PhotoPlate position={[-4.16, 1.66, 5.9]} rotation={[0, Math.PI / 2, 0.02]} width={0.72} height={0.54} src={PLATES.spinning.src} />
+      <PhotoPlate position={[-4.16, 2.16, 3.35]} rotation={[0, Math.PI / 2, -0.018]} width={0.6} height={0.76} src={PLATES.aruna.src} />
 
       {/* ---- lighting: pools in the dark, nothing general ---- */}
       <StreetLamp position={[3.72, 3.5, -2.4]} side={1} shadows />

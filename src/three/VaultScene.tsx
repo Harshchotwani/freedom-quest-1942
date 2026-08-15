@@ -55,10 +55,7 @@ const TRIM: Place[] = [
 
 /* --------------------------------------------------------- wall cabinets */
 
-/**
- * Cabinet backs stand clear of the skirting rather than through it, so the run
- * sits 0.44 off the wall centreline.
- */
+/** Centre of the cabinet run: far enough in that the backs clear the skirting. */
 const CAB_X = 5.16
 /** Both runs break for an alcove: the west for the flag, the east for the maps. */
 const CAB_Z = Array.from({ length: 10 }, (_, i) => 5.2 - i * 1.66)
@@ -90,17 +87,24 @@ const LABELS: Place[] = [
   ...bank(WEST_Z, -CAB_X, 0.385, 0.1, [0, Math.PI / 2, 0]),
 ]
 
-/* Two tiers of bound volumes above each cabinet run. */
-const SHELF_TIERS = [3.03, 3.63]
+/* Two tiers of bound volumes above each cabinet run; y is the working surface. */
+const SHELF_TIERS = [2.96, 3.63]
 const SHELF_X = 5.25
-const SHELF_BOARDS: Place[] = SHELF_TIERS.flatMap((y) => [
-  { p: [SHELF_X, y - 0.03, MID] as [number, number, number], s: [0.68, 0.06, LEN - 1] as [number, number, number] },
-  { p: [-SHELF_X, y - 0.03, MID] as [number, number, number], s: [0.68, 0.06, LEN - 1] as [number, number, number] },
-])
+const SHELF_BOARDS: Place[] = SHELF_TIERS.flatMap((y) => {
+  const board: [number, number, number] = [0.68, 0.06, LEN - 1]
+  /** Wall cleat carrying the board where the cabinets break for an alcove. */
+  const cleat: [number, number, number] = [0.08, 0.1, LEN - 1]
+  return [
+    { p: [SHELF_X, y - 0.03, MID] as [number, number, number], s: board },
+    { p: [-SHELF_X, y - 0.03, MID] as [number, number, number], s: board },
+    { p: [5.55, y - 0.11, MID] as [number, number, number], s: cleat },
+    { p: [-5.55, y - 0.11, MID] as [number, number, number], s: cleat },
+  ]
+})
 /** Uprights carrying the upper board, set back behind the spines. */
 const SHELF_ENDS: Place[] = [5.86, 1.68, -2.5, -6.68, -10.86].flatMap((z) => [
-  { p: [5.5, 3.3, z] as [number, number, number] },
-  { p: [-5.5, 3.3, z] as [number, number, number] },
+  { p: [5.5, 3.265, z] as [number, number, number] },
+  { p: [-5.5, 3.265, z] as [number, number, number] },
 ])
 const BOOK_TINTS = ['#3d1f16', '#26301c', '#2a2338', '#4a3318', '#1d2a33', '#3d2e1e']
 
@@ -286,6 +290,8 @@ const COLLIDERS: AABB[] = [
   box(-3.4, -7.2, 1.4, 2.7),
   box(3.4, -8.0, 1.4, 2.7),
   box(3.5, 3.4, 1.4, 2.7),
+  /* chairs, pushed back from the tables */
+  ...CHAIR_AT.map((c) => box(c.p[0], c.p[2], 0.52, 0.52)),
   /* fixed furniture */
   box(5.05, -4.76, 0.9, 1.7),
   box(4.5, 1.4, 0.68, 0.68),
@@ -374,6 +380,7 @@ export function VaultScene({ onSelect, unlocked, opened, focus = null }: Props) 
       <Hotspot
         position={[-1.6, 1.95, -3.9]}
         label="Quit India, 1942"
+        hint="Read"
         done={opened.includes('quit')}
         focus={focus === 'quit'}
         onSelect={() => onSelect('quit')}
@@ -381,6 +388,7 @@ export function VaultScene({ onSelect, unlocked, opened, focus = null }: Props) 
       <Hotspot
         position={[1.6, 1.95, -3.9]}
         label="Voices of 1942"
+        hint="Read"
         done={opened.includes('voices')}
         focus={focus === 'voices'}
         onSelect={() => onSelect('voices')}
@@ -388,6 +396,7 @@ export function VaultScene({ onSelect, unlocked, opened, focus = null }: Props) 
       <Hotspot
         position={[0, 0.9, -3.9]}
         label={unlocked ? 'Open drawer' : 'Sealed drawer'}
+        hint={unlocked ? 'Open' : 'Try'}
         color={unlocked ? '#f0c46a' : '#8fa2c0'}
         done={!unlocked}
         focus={focus === 'locked'}
@@ -453,33 +462,40 @@ function Cluster({
  * clamped to a trace and restored on the way out, so the only things lighting
  * the room are the reading lamps, the pendant and the high window.
  */
+type Capped = { light: THREE.Light; cap: number; prior: number }
+
 function useOnlyMotivatedLight(ambient: number, hemisphere: number, environment: number) {
   const scene = useThree((s) => s.scene)
+  const capped = useRef<Capped[]>([])
+
   useEffect(() => {
-    const undo: (() => void)[] = []
-    const priorEnv = scene.environmentIntensity
-    scene.environmentIntensity = Math.min(priorEnv, environment)
-    undo.push(() => {
-      scene.environmentIntensity = priorEnv
-    })
+    const found: Capped[] = []
     scene.traverse((o) => {
       const light = o as THREE.Light & { isAmbientLight?: boolean; isHemisphereLight?: boolean }
       const cap = light.isAmbientLight ? ambient : light.isHemisphereLight ? hemisphere : null
-      if (cap === null) return
-      const prior = light.intensity
-      light.intensity = Math.min(prior, cap)
-      undo.push(() => {
-        light.intensity = prior
-      })
+      if (cap !== null) found.push({ light, cap, prior: light.intensity })
     })
-    return () => undo.forEach((fn) => fn())
-  }, [scene, ambient, hemisphere, environment])
+    const priorEnv = scene.environmentIntensity
+    capped.current = found
+    return () => {
+      for (const e of found) e.light.intensity = e.prior
+      scene.environmentIntensity = priorEnv
+      capped.current = []
+    }
+  }, [scene, ambient, hemisphere])
+
+  // The app re-renders the world after first paint, which can push the room's
+  // default fill straight back onto these lights, so hold the cap every frame.
+  useFrame(() => {
+    for (const e of capped.current) if (e.light.intensity > e.cap) e.light.intensity = e.cap
+    if (scene.environmentIntensity > environment) scene.environmentIntensity = environment
+  })
 }
 
 /**
- * useSurface tiles square, which smears boards and plaster over a long hall.
- * Clones of the cached maps carry their own u/v density; clones share one image
- * source, so the extra tiling costs no texture memory.
+ * useSurface hands back shared, cached maps tiled square, which smears boards
+ * and plaster over a long hall. Cloning lets a surface carry its own u/v
+ * density without mutating the copy every other room is using.
  */
 function useTiled(id: SurfaceId, rx: number, ry: number) {
   const base = useSurface(id, 1)
@@ -647,7 +663,7 @@ function WallCabinets() {
         <WoodMaterial color="#7f6a45" />
       </Cluster>
       <Cluster items={SHELF_ENDS} cast receive>
-        <boxGeometry args={[0.14, 0.54, 0.06]} />
+        <boxGeometry args={[0.14, 0.61, 0.06]} />
         <WoodMaterial color="#7a6642" />
       </Cluster>
       <Cluster items={SHELF_BOOKS} cast>
@@ -901,7 +917,7 @@ function ReadingLamp({ key_ }: { key_: boolean }) {
         shadow-bias={-0.0013}
         shadow-normalBias={0.02}
       />
-      <LightShaft position={[0, -0.42, 0]} radius={0.85} height={1.5} color="#ffc481" opacity={0.05} />
+      <LightShaft position={[0, 0.19, 0]} radius={0.46} height={0.46} color="#ffc481" opacity={0.06} />
     </group>
   )
 }

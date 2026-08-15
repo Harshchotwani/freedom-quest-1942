@@ -59,7 +59,7 @@ function useAmbient(on: boolean, screen: Screen) {
   const nodes = useRef<{ src: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode } | null>(null)
 
   useEffect(() => {
-    if (!on) {
+    if (!on || screen === 'landing') {
       nodes.current?.gain.gain.setTargetAtTime(0, ctxRef.current?.currentTime ?? 0, 0.25)
       return
     }
